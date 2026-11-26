@@ -13,7 +13,8 @@ const securityHeaders = [
     key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://mapgl.2gis.com",
+      // 'unsafe-eval' — только в next dev: React в режиме разработки использует eval для отладочных стеков
+      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''} https://mapgl.2gis.com`,
       // inline-обработчики в атрибутах (onerror=, onclick=) не нужны ни React, ни Leaflet — запрещаем: это частый вектор XSS
       "script-src-attr 'none'",
       "style-src 'self' 'unsafe-inline'",

@@ -25,3 +25,9 @@ apps/web/next-env.d.ts
 
 # локальные файлы ассистента разработки
 .claude/
+
+# материалы редизайна (скриншоты, отчёты)
+.design/
+
+# генерируется next dev
+apps/web/AGENTS.md
