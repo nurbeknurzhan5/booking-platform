@@ -1,56 +1,317 @@
 @import 'tailwindcss';
 
+/*
+ * Дизайн-система «Окошко» (бриф .design/brief.md §3–§4).
+ * Шрифты подключаются в app/layout.tsx (Fontsource, self-hosted, OFL-1.1).
+ */
 @theme {
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif;
+  /* — Шрифты — */
+  --font-sans: 'Golos Text Variable', 'Golos Text', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Literata Variable', 'Literata', Georgia, 'PT Serif', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* — Платформа — */
+  --color-paper: #f5f1e8;
+  --color-paper-2: #ece6d8;
+  --color-surface: #fffdf8;
+  --color-ink: #17182b;
+  --color-ink-2: #4e4c5c;
+  --color-ink-3: #625e6e;
+  --color-line: #ddd5c4;
+  --color-line-strong: #c6bca8;
+  --color-field: #9a907d;
+
+  --color-ultra-50: #eeeefc;
+  --color-ultra-100: #e0e0fa;
+  --color-ultra-200: #c4c5f4;
+  --color-ultra-500: #5257e0;
+  --color-ultra-600: #3b3fce;
+  --color-ultra-700: #2f32b0;
+  --color-ultra-800: #25288c;
+
+  --color-saffron: #f4b740;
+  --color-saffron-hover: #eda521;
+  --color-saffron-tint: #fcebc4;
+  --color-saffron-ink: #8a5a00;
+
+  --color-evening: #181a2c;
+  --color-evening-2: #22253b;
+  --color-evening-3: #2a2c45;
+  --color-evening-line: #34374f;
+  --color-evening-text: #eeeae0;
+  --color-evening-muted: #a7a4b8;
+  --color-evening-link: #9ea2ff;
+
+  --color-success: #1d7347;
+  --color-success-tint: #e3f0e6;
+  --color-success-line: #b5d8c0;
+  --color-warning: #8a5600;
+  --color-warning-tint: #fbedd0;
+  --color-warning-line: #edcb8a;
+  --color-danger: #b3261e;
+  --color-danger-tint: #f8e1dc;
+  --color-danger-line: #ebb5ac;
+  --color-info: #1f5ba0;
+  --color-info-tint: #e2ebf6;
+  --color-info-line: #b5cbe8;
+
+  /* — Совместимость: старые классы сразу получают новую палитру — */
+  --color-brand-50: #eeeefc;
+  --color-brand-100: #e0e0fa;
+  --color-brand-500: #5257e0;
+  --color-brand-600: #3b3fce;
+  --color-brand-700: #2f32b0;
+  --color-slate-50: #f5f1e8;
+  --color-slate-100: #ece6d8;
+  --color-slate-200: #ddd5c4;
+  --color-slate-300: #c6bca8;
+  --color-slate-400: #8c8475;
+  --color-slate-500: #625e6e;
+  --color-slate-600: #4e4c5c;
+  --color-slate-700: #3a3948;
+  --color-slate-800: #262637;
+  --color-slate-900: #17182b;
+  --color-slate-950: #0f1020;
+
+  /* — Типографика (дополнение к шкале Tailwind) — */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-display: clamp(2.5rem, 1.55rem + 4.2vw, 4.75rem);
+  --text-display--line-height: 1.03;
+  --tracking-display: -0.025em;
+  --tracking-snug: -0.01em; /* вордмарк, H2 секций кабинета */
+  --tracking-label: 0.08em;
+
+  /* — Радиусы по уровню вложенности — */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px; /* кнопки, поля */
+  --radius-xl: 14px; /* карточки */
+  --radius-2xl: 20px; /* модалки, большие панели */
+  --radius-3xl: 28px; /* только маркетинг */
+
+  /* — Тени: тёплые, из цвета чернил — */
+  --shadow-xs: 0 1px 0 rgb(23 24 43 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(23 24 43 / 0.06);
+  --shadow-md: 0 2px 4px rgb(23 24 43 / 0.05), 0 10px 24px -10px rgb(23 24 43 / 0.2);
+  --shadow-lg: 0 4px 8px rgb(23 24 43 / 0.06), 0 28px 56px -18px rgb(23 24 43 / 0.32);
+  --shadow-press: inset 0 -2px 0 rgb(23 24 43 / 0.18);
+
+  /* — Движение — */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-tick: tick 1s linear infinite;
+  --animate-rise: rise 240ms var(--ease-out) both;
+  --animate-sheet: sheet 240ms var(--ease-out) both;
+  --animate-fade: fade 200ms var(--ease-out) both;
+
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes tick {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+  @keyframes sheet {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
+:root {
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+  --dur-4: 360ms;
 }
 
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-saffron-tint);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ultra-600);
+    outline-offset: 2px;
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
 }
 
-/* Публичные страницы: цвета задаются только схемой шаблона (CSS-переменные). */
+/*
+ * Совместимость с существующим классом. Написано без @apply: в Tailwind 4 `focus:outline-none`
+ * обнуляет --tw-outline-style, и `focus-visible:outline-2` тогда не рисует кольцо.
+ */
+.focus-ring:focus {
+  outline: none;
+}
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-ultra-600);
+  outline-offset: 2px;
+}
+
+/* — Утилиты графического языка (§3.5) — */
+@utility font-display-tight {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+@utility mono-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+@utility mono-time {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+@utility money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@utility arch {
+  border-radius: 999px 999px var(--radius-lg) var(--radius-lg);
+}
+@utility dot-grid {
+  background-image: radial-gradient(circle at 1px 1px, rgb(23 24 43 / 0.09) 1px, transparent 0);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse at 30% 40%, #000 30%, transparent 75%);
+}
+@utility ruler {
+  /* --hours: число часов на шкале; цвет делений из currentColor */
+  --tick: color-mix(in srgb, currentColor 30%, transparent);
+  --tick-strong: color-mix(in srgb, currentColor 60%, transparent);
+  background:
+    repeating-linear-gradient(90deg, var(--tick-strong) 0 1px, transparent 1px calc(100% / var(--hours, 12) * 3)) left bottom / 100% 12px no-repeat,
+    repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 1px calc(100% / var(--hours, 12))) left bottom / 100% 6px no-repeat;
+  border-bottom: 1px solid var(--tick-strong);
+}
+@utility ticket {
+  /* --cut: высота линии отрыва (по умолчанию 38%). Тень обрезается маской — давать drop-shadow обёртке. */
+  --notch: 10px;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut, 38%), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut, 38%), #0000 98%, #000) right / 51% 100% no-repeat;
+}
+@utility skeleton {
+  background: linear-gradient(90deg, var(--color-paper-2) 0%, var(--color-paper) 50%, var(--color-paper-2) 100%) 0 0 / 200% 100%;
+  animation: var(--animate-shimmer);
+  border-radius: var(--radius-sm);
+  color: transparent;
+}
+
+/*
+ * Публичные страницы (каркас тем, §4.2): цвета задаются только схемой шаблона (CSS-переменные из themeRoot).
+ * Здесь только производные — цвета владельца не подменяются. Имена классов tpl-* прежние.
+ */
 .tpl {
-  --tpl-primary: #4338ca;
-  --tpl-accent: #f59e0b;
-  --tpl-bg: #f8fafc;
-  --tpl-surface: #ffffff;
-  --tpl-text: #0f172a;
+  /* умолчания = платформа (кабинет клиента, confirm/manage/waitlist без схемы) */
+  --tpl-primary: #3b3fce;
+  --tpl-accent: #f4b740;
+  --tpl-bg: #f5f1e8;
+  --tpl-surface: #fffdf8;
+  --tpl-text: #17182b;
+  --tpl-on-primary: #ffffff;
+  --tpl-primary-ink: var(--tpl-primary);
+  --tpl-accent-ink: var(--tpl-text);
+  --tpl-danger: #d93a2e;
+  --tpl-radius: 16px;
+  --tpl-muted-c: color-mix(in srgb, var(--tpl-text) 72%, var(--tpl-bg));
+  --tpl-line: color-mix(in srgb, var(--tpl-text) 12%, transparent);
+  --tpl-line-strong: color-mix(in srgb, var(--tpl-text) 22%, transparent);
+  --tpl-field: color-mix(in srgb, var(--tpl-text) 40%, var(--tpl-surface));
+  --tpl-tint: color-mix(in srgb, var(--tpl-primary) 10%, var(--tpl-bg));
+  --tpl-tint-strong: color-mix(in srgb, var(--tpl-primary) 18%, var(--tpl-bg));
+  --tpl-shadow: color-mix(in srgb, var(--tpl-text) 20%, transparent);
+  --tpl-r-lg: min(calc(var(--tpl-radius) * 1.4), 32px);
   background: var(--tpl-bg);
   color: var(--tpl-text);
   accent-color: var(--tpl-primary);
+  font-family: var(--font-sans);
 }
+.tpl.tpl-dark {
+  color-scheme: dark;
+  --tpl-shadow: rgb(0 0 0 / 0.55);
+}
+.tpl :focus-visible {
+  outline: 2px solid var(--tpl-primary-ink);
+  outline-offset: 2px;
+}
+.tpl ::selection {
+  background: color-mix(in srgb, var(--tpl-accent) 35%, var(--tpl-bg));
+  color: var(--tpl-text);
+}
+
 .tpl .tpl-surface {
   background: var(--tpl-surface);
 }
-.tpl .tpl-btn {
-  background: var(--tpl-primary);
-  color: var(--tpl-bg);
-}
-.tpl .tpl-accent {
-  color: var(--tpl-accent);
-}
-.tpl .tpl-primary {
-  color: var(--tpl-primary);
+.tpl .tpl-muted {
+  color: var(--tpl-muted-c);
 }
 .tpl .tpl-border {
-  border-color: color-mix(in srgb, var(--tpl-text) 12%, transparent);
+  border-color: var(--tpl-line);
 }
-.tpl .tpl-muted {
-  color: color-mix(in srgb, var(--tpl-text) 65%, transparent);
+.tpl .tpl-primary {
+  color: var(--tpl-primary-ink);
 }
-
-/* Темы (задачи 23–24): скругление, шрифт заголовков, стиль карточек */
-.tpl {
-  --tpl-radius: 16px;
+.tpl .tpl-accent {
+  color: var(--tpl-accent-ink);
+}
+.tpl .tpl-soft {
+  background: var(--tpl-tint);
+}
+.tpl .tpl-chip {
+  background: color-mix(in srgb, var(--tpl-primary) 12%, transparent);
+  color: var(--tpl-primary-ink);
 }
 .tpl .tpl-r {
   border-radius: var(--tpl-radius);
@@ -65,64 +326,283 @@ body {
 .tpl.tpl-layout-minimal .tpl-pill {
   border-radius: var(--tpl-radius);
 }
-.tpl .tpl-heading {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+
+/* Кнопка: покой, наведение, нажатие, фокус (выше), отключено */
+.tpl .tpl-btn {
+  background: var(--tpl-primary);
+  color: var(--tpl-on-primary);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.16);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1);
 }
-.tpl-font-serif .tpl-heading {
-  font-family: Georgia, 'Times New Roman', 'PT Serif', serif;
-  font-weight: 600;
-  letter-spacing: 0;
+.tpl .tpl-btn:hover {
+  background: color-mix(in srgb, var(--tpl-primary) 88%, var(--tpl-text));
 }
-.tpl-font-display .tpl-heading {
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
+.tpl.tpl-dark .tpl-btn:hover {
+  background: color-mix(in srgb, var(--tpl-primary) 86%, white);
 }
-.tpl-font-mono .tpl-heading {
-  font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, ui-monospace, monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+.tpl .tpl-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
 }
+.tpl .tpl-btn:disabled,
+.tpl .tpl-btn[aria-disabled='true'] {
+  background: color-mix(in srgb, var(--tpl-primary) 22%, var(--tpl-surface));
+  color: color-mix(in srgb, var(--tpl-text) 62%, var(--tpl-surface)); /* читаемо и на «Неоне» */
+  opacity: 1; /* отключённость передаётся цветом; старый `disabled:opacity-40` в разметке иначе делает текст нечитаемым */
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+.tpl .tpl-btn-outline {
+  border: 1.5px solid var(--tpl-line-strong);
+  color: var(--tpl-text);
+  background: transparent;
+}
+.tpl .tpl-btn-outline:hover {
+  border-color: var(--tpl-primary-ink);
+  background: var(--tpl-tint);
+}
+
+/* Поле ввода и чекбокс */
+.tpl .tpl-input {
+  background: var(--tpl-surface);
+  color: var(--tpl-text);
+  border: 1px solid var(--tpl-field);
+  border-radius: calc(var(--tpl-radius) * 0.6);
+  padding: 0.75rem 0.875rem;
+  min-height: 48px;
+  width: 100%;
+  transition:
+    border-color var(--dur-1),
+    box-shadow var(--dur-1);
+}
+.tpl .tpl-input::placeholder {
+  color: color-mix(in srgb, var(--tpl-text) 50%, var(--tpl-surface));
+}
+.tpl .tpl-input:hover {
+  border-color: color-mix(in srgb, var(--tpl-text) 60%, var(--tpl-surface));
+}
+.tpl .tpl-input:focus-visible {
+  outline: none;
+  border-color: var(--tpl-primary-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpl-primary) 28%, transparent);
+}
+.tpl .tpl-input[aria-invalid='true'] {
+  border-color: var(--tpl-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpl-danger) 18%, transparent);
+}
+.tpl .tpl-check {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 5px;
+  border: 1.5px solid var(--tpl-field);
+  background: var(--tpl-surface);
+  display: inline-grid;
+  place-content: center;
+}
+.tpl .tpl-check:checked {
+  background: var(--tpl-primary);
+  border-color: var(--tpl-primary);
+}
+.tpl .tpl-check:checked::after {
+  content: '';
+  width: 10px;
+  height: 6px;
+  border: 2px solid var(--tpl-on-primary);
+  border-top: 0;
+  border-right: 0;
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+/* Выбираемые элементы (услуга, мастер, дата, слот): «окно зажглось» — заливка снизу вверх */
+.tpl .tpl-option {
+  background: var(--tpl-surface) linear-gradient(var(--tpl-tint-strong), var(--tpl-tint-strong)) bottom / 100% 0 no-repeat;
+  border: 1px solid var(--tpl-line-strong);
+  border-radius: var(--tpl-radius);
+  transition:
+    background-size var(--dur-2) var(--ease-out),
+    border-color var(--dur-1),
+    transform var(--dur-2) var(--ease-pop);
+}
+.tpl .tpl-option:hover {
+  border-color: var(--tpl-primary-ink);
+}
+.tpl .tpl-option:is([aria-pressed='true'], [aria-checked='true'], :has(input:checked)) {
+  background-size: 100% 100%;
+  border-color: var(--tpl-primary);
+  box-shadow: inset 0 0 0 1px var(--tpl-primary);
+}
+.tpl .tpl-option:active {
+  transform: scale(0.98);
+}
+.tpl .tpl-slot {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  min-height: 44px;
+  border-radius: calc(var(--tpl-radius) * 0.6);
+  background: var(--tpl-surface) linear-gradient(var(--tpl-primary), var(--tpl-primary)) bottom / 100% 0 no-repeat;
+  border: 1px solid var(--tpl-line-strong);
+  transition:
+    background-size var(--dur-2) var(--ease-out),
+    color var(--dur-2),
+    transform var(--dur-2) var(--ease-pop);
+}
+.tpl .tpl-slot:hover {
+  border-color: var(--tpl-primary-ink);
+}
+.tpl .tpl-slot[aria-pressed='true'] {
+  background-size: 100% 100%;
+  color: var(--tpl-on-primary);
+  border-color: var(--tpl-primary);
+}
+
+/* Карточки: четыре стиля, имена классов прежние */
 .tpl .tpl-card {
   background: var(--tpl-surface);
   border-radius: var(--tpl-radius);
 }
 .tpl-cards-shadow .tpl-card {
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--tpl-text) 6%, transparent), 0 10px 30px -12px color-mix(in srgb, var(--tpl-text) 22%, transparent);
+  box-shadow:
+    0 1px 2px var(--tpl-shadow),
+    0 12px 32px -18px var(--tpl-shadow);
 }
 .tpl-cards-outline .tpl-card {
-  border: 1px solid color-mix(in srgb, var(--tpl-text) 14%, transparent);
+  border: 1px solid var(--tpl-line-strong);
 }
 .tpl-cards-flat .tpl-card {
   background: transparent;
-  border-bottom: 1px solid color-mix(in srgb, var(--tpl-text) 12%, transparent);
+  border-bottom: 1px solid var(--tpl-line);
   border-radius: 0;
 }
 .tpl-cards-glass .tpl-card {
-  background: color-mix(in srgb, var(--tpl-surface) 72%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tpl-accent) 28%, transparent);
-  backdrop-filter: blur(8px);
+  /* больше не стекло: «подсвеченная рамка» без blur */
+  background: color-mix(in srgb, var(--tpl-surface) 92%, var(--tpl-primary));
+  border: 1px solid color-mix(in srgb, var(--tpl-accent) 30%, transparent);
+}
+.tpl .tpl-card.is-link {
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2);
+}
+.tpl .tpl-card.is-link:hover {
+  transform: translateY(-2px);
 }
 .tpl-layout-neon .tpl-btn {
-  box-shadow: 0 0 24px color-mix(in srgb, var(--tpl-primary) 55%, transparent);
-}
-.tpl-layout-luxe .tpl-heading {
-  letter-spacing: 0.06em;
-}
-.tpl .tpl-chip {
-  background: color-mix(in srgb, var(--tpl-primary) 12%, transparent);
-  color: var(--tpl-primary);
-}
-.tpl .tpl-soft {
-  background: color-mix(in srgb, var(--tpl-primary) 7%, var(--tpl-bg));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--tpl-primary) 60%, transparent),
+    0 0 18px color-mix(in srgb, var(--tpl-primary) 35%, transparent);
 }
 
-.focus-ring {
-  @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
+/* Шрифты тем (self-hosted замены Georgia/Consolas; классы прежние) */
+.tpl .tpl-heading {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.tpl-font-serif .tpl-heading {
+  font-family: 'Lora Variable', var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.tpl-font-serif.tpl-layout-luxe .tpl-heading {
+  font-family: 'Cormorant Variable', 'Lora Variable', serif;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.tpl-font-display .tpl-heading {
+  font-family: 'Rubik Variable', var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.tpl-font-display.tpl-layout-bold .tpl-heading {
+  font-family: 'Oswald Variable', 'Rubik Variable', sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+.tpl-font-mono .tpl-heading {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.tpl-font-mono.tpl-layout-neon .tpl-heading {
+  font-family: 'Tektur Variable', var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.tpl .tpl-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--tpl-muted-c);
+}
+.tpl .tpl-price {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+/* Детали */
+.tpl .tpl-leader {
+  flex: 1;
+  min-width: 1.5rem;
+  border-bottom: 1.5px dotted var(--tpl-line-strong);
+  transform: translateY(-0.3em);
+}
+.tpl .tpl-avatar {
+  background: var(--tpl-tint-strong);
+  color: var(--tpl-primary-ink);
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+}
+.tpl:is(.tpl-layout-classic, .tpl-layout-warm, .tpl-layout-luxe) .tpl-avatar {
+  border-radius: 999px 999px calc(var(--tpl-radius) * 0.6) calc(var(--tpl-radius) * 0.6);
+}
+.tpl:is(.tpl-layout-minimal, .tpl-layout-bold, .tpl-layout-neon) .tpl-avatar {
+  border-radius: calc(var(--tpl-radius) * 0.6);
+}
+.tpl .tpl-skeleton {
+  background: linear-gradient(90deg, var(--tpl-tint) 0%, var(--tpl-surface) 50%, var(--tpl-tint) 100%) 0 0 / 200% 100%;
+  animation: var(--animate-shimmer);
+  border-radius: calc(var(--tpl-radius) * 0.6);
+}
+/* превью в iframe: без анимаций */
+.tpl.tpl-static * {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* Тёмные логотипы (TikTok, X, Threads) берут цвет текста темы — видны и на светлых, и на тёмных темах. */
 .tpl .tpl-brand-dark svg {
   fill: var(--tpl-text);
+}
+
+/* Уважение к настройке «уменьшить движение»: все переходы и анимации практически мгновенные. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton {
+    animation: none;
+    background: var(--color-paper-2);
+  }
+  .tpl .tpl-skeleton {
+    animation: none;
+    background: var(--tpl-tint);
+  }
 }
