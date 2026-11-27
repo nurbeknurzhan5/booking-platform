@@ -338,12 +338,15 @@
   --tpl-on-primary: #ffffff;
   --tpl-primary-ink: var(--tpl-primary);
   --tpl-accent-ink: var(--tpl-text);
-  --tpl-danger: #d93a2e;
+  --tpl-danger: #d93a2e; /* рамки, графика */
+  --tpl-danger-ink: #b3261e; /* текст ошибок (≥4.5:1 на светлых схемах) */
+  --tpl-open: #1d7347; /* «открыто сейчас» */
   --tpl-radius: 16px;
   --tpl-muted-c: color-mix(in srgb, var(--tpl-text) 72%, var(--tpl-bg));
   --tpl-line: color-mix(in srgb, var(--tpl-text) 12%, transparent);
   --tpl-line-strong: color-mix(in srgb, var(--tpl-text) 22%, transparent);
-  --tpl-field: color-mix(in srgb, var(--tpl-text) 40%, var(--tpl-surface));
+  /* рамка полей и чекбоксов: 56% даёт ≥3:1 к фону и поверхности на всех схемах сида */
+  --tpl-field: color-mix(in srgb, var(--tpl-text) 56%, var(--tpl-surface));
   --tpl-tint: color-mix(in srgb, var(--tpl-primary) 10%, var(--tpl-bg));
   --tpl-tint-strong: color-mix(in srgb, var(--tpl-primary) 18%, var(--tpl-bg));
   --tpl-shadow: color-mix(in srgb, var(--tpl-text) 20%, transparent);
@@ -356,6 +359,9 @@
 .tpl.tpl-dark {
   color-scheme: dark;
   --tpl-shadow: rgb(0 0 0 / 0.55);
+  --tpl-danger: #ff8c80;
+  --tpl-danger-ink: #ff8c80;
+  --tpl-open: #6fd19b;
 }
 .tpl :focus-visible {
   outline: 2px solid var(--tpl-primary-ink);
@@ -655,6 +661,246 @@
 .tpl.tpl-static * {
   animation: none !important;
   transition: none !important;
+}
+
+/* — Каркас публичной страницы и записи (бриф §6) — */
+.tpl .tpl-header {
+  background: color-mix(in srgb, var(--tpl-surface) 96%, transparent);
+  border-bottom: 1px solid var(--tpl-line);
+}
+.tpl .tpl-navlink {
+  color: var(--tpl-muted-c);
+  padding-block: 0.375rem;
+  transition:
+    color var(--dur-1),
+    box-shadow var(--dur-1);
+}
+.tpl .tpl-navlink:hover {
+  color: var(--tpl-text);
+  box-shadow: inset 0 -2px 0 var(--tpl-primary);
+}
+/* mono-метка цветом primary (категории услуг) и метка на кнопке (активный язык) */
+.tpl .tpl-label.tpl-label-primary {
+  color: var(--tpl-primary-ink);
+}
+.tpl .tpl-label.tpl-btn {
+  color: var(--tpl-on-primary);
+}
+/* Плавающая кнопка записи: на телефоне — полоса снизу с safe-area; на десктопе (floating) — только таблетка */
+.tpl .tpl-float-bar {
+  background: var(--tpl-surface);
+  border-top: 1px solid var(--tpl-line);
+  box-shadow: 0 -8px 24px -12px var(--tpl-shadow);
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+}
+@media (min-width: 48rem) {
+  .tpl .tpl-float-bar.is-floating {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+}
+.tpl .tpl-link {
+  color: var(--tpl-primary-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.tpl .tpl-link:hover {
+  text-decoration-thickness: 2px;
+}
+.tpl .tpl-error {
+  color: var(--tpl-danger-ink);
+}
+.tpl .tpl-alert {
+  background: color-mix(in srgb, var(--tpl-danger) 10%, var(--tpl-surface));
+  border-left: 3px solid var(--tpl-danger);
+  border-radius: calc(var(--tpl-radius) * 0.6);
+  color: var(--tpl-text);
+}
+.tpl .tpl-star {
+  color: var(--tpl-accent);
+}
+.tpl .tpl-accent-bar {
+  border-left: 4px solid var(--tpl-accent);
+}
+.tpl .tpl-open-dot {
+  background: var(--tpl-open);
+}
+/* Отрывная линия талона и промокода */
+.tpl .tpl-dashed {
+  border: 1.5px dashed var(--tpl-line-strong);
+}
+.tpl .tpl-tear {
+  border-top: 1.5px dashed var(--tpl-line-strong);
+}
+/* Лента с прокруткой: края растворяются, если есть что прокручивать */
+.tpl .tpl-fade-r {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
+.tpl .tpl-fade-l {
+  mask-image: linear-gradient(90deg, transparent, #000 48px);
+}
+.tpl .tpl-fade-x {
+  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+.tpl .tpl-dot {
+  background: var(--tpl-primary);
+}
+.tpl .tpl-border-strong {
+  border-color: var(--tpl-line-strong);
+}
+.tpl .tpl-btn-outline:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: transparent;
+  border-color: var(--tpl-line-strong);
+}
+/* Сводка «Ваша запись» на десктопе — талон с вырезами на линии отрыва перед «Итого» */
+@media (min-width: 64rem) {
+  .tpl .tpl-summary {
+    --notch: 10px;
+    --cut: calc(100% - 9.6rem);
+    border: 1px solid var(--tpl-line-strong);
+    border-radius: var(--tpl-radius);
+    mask:
+      radial-gradient(circle var(--notch) at 0 var(--cut), #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--cut), #0000 98%, #000) right / 51% 100% no-repeat;
+  }
+}
+/* Дата: выбранная — заливка primary; сегодня — подчёркивание цветом акцента */
+.tpl .tpl-date[aria-selected='true'] {
+  background: var(--tpl-primary);
+  border-color: var(--tpl-primary);
+  color: var(--tpl-on-primary);
+  box-shadow: none;
+}
+.tpl .tpl-date[aria-selected='true'] .tpl-label {
+  color: inherit;
+}
+.tpl .tpl-date.is-today::after {
+  content: '';
+  position: absolute;
+  inset-inline: 30%;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tpl-accent);
+}
+/* Прогресс шагов: текущий сегмент заливается слева направо */
+.tpl .tpl-progress-fill {
+  background: var(--tpl-primary);
+  transform-origin: left;
+  animation: tpl-fill var(--dur-3) var(--ease-out) both;
+}
+@keyframes tpl-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* Мобильная липкая панель записи: тень вверх и safe-area; на десктопе — обычный талон */
+.tpl .tpl-dock {
+  box-shadow: 0 -8px 24px -12px var(--tpl-shadow);
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+@media (min-width: 64rem) {
+  .tpl .tpl-dock {
+    box-shadow: none;
+    padding-bottom: 1.25rem;
+  }
+}
+.tpl .tpl-safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+/* Hero split (modern, fresh): сплошная «плашка-смещение» под фото */
+.tpl .tpl-offset-plate {
+  position: relative;
+  isolation: isolate;
+}
+.tpl .tpl-offset-plate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: translate(16px, 16px);
+  background: var(--tpl-tint-strong);
+  border-radius: var(--tpl-radius);
+}
+/* Заглушка карты: «улицы» на тинте темы — видна, пока карта не загрузилась или если её нет */
+.tpl .tpl-streets {
+  background:
+    repeating-linear-gradient(32deg, transparent 0 46px, var(--tpl-line) 46px 48px),
+    repeating-linear-gradient(-58deg, transparent 0 70px, var(--tpl-line) 70px 73px),
+    var(--tpl-tint);
+}
+/* Заголовки секций: подписи макетов (§6.8) */
+.tpl-layout-classic .tpl-section-title::after {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 5px;
+  margin-top: 0.875rem;
+  border-block: 1px solid var(--tpl-line-strong);
+}
+.tpl-layout-luxe .tpl-section-title::after {
+  content: '';
+  display: block;
+  width: 5rem;
+  height: 7px;
+  margin-top: 1rem;
+  background: var(--tpl-accent);
+  /* тонкая линия с ромбом 5 px посередине */
+  clip-path: polygon(0 3px, calc(50% - 4px) 3px, 50% 0, calc(50% + 4px) 3px, 100% 3px, 100% 4px, calc(50% + 4px) 4px, 50% 7px, calc(50% - 4px) 4px, 0 4px);
+}
+.tpl .tpl-titles-center .tpl-section-title::after {
+  margin-inline: auto;
+}
+.tpl-layout-bold .tpl-section-title {
+  border-top: 3px solid var(--tpl-text);
+  padding-top: 0.75rem;
+}
+.tpl-layout-bold .tpl-price-tag {
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+.tpl-layout-fresh .tpl-price-tag {
+  background: color-mix(in srgb, var(--tpl-primary) 12%, transparent);
+  color: var(--tpl-primary-ink);
+  border-radius: 999px;
+  padding: 0.125rem 0.75rem;
+}
+/* neon: уголки-скобки цвета primary на карточках */
+.tpl-layout-neon .tpl-card {
+  position: relative;
+}
+.tpl-layout-neon .tpl-card::before,
+.tpl-layout-neon .tpl-card::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  border-color: var(--tpl-primary);
+  border-style: solid;
+}
+.tpl-layout-neon .tpl-card::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+.tpl-layout-neon .tpl-card::after {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 2px 2px 0;
+}
+/* warm и luxe: первая фотография галереи — окно-арка */
+.tpl:is(.tpl-layout-warm, .tpl-layout-luxe) .tpl-gallery > :first-child {
+  border-radius: 999px 999px var(--tpl-radius) var(--tpl-radius);
+}
+/* luxe: высокая арка 3:4 у мастеров */
+.tpl-layout-luxe .tpl-avatar.tpl-avatar-tall {
+  height: 8rem;
 }
 
 /* Тёмные логотипы (TikTok, X, Threads) берут цвет текста темы — видны и на светлых, и на тёмных темах. */

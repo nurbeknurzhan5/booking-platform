@@ -8,7 +8,7 @@ import { errorMessage } from '@/lib/api';
 
 type Slot = SlotsResponse['slots'][number];
 
-/** Выбор даты (лента на 14 дней) и свободного времени. */
+/** Выбор даты (лента на 14 дней) и свободного времени. Радиусы — из темы (tpl-option, tpl-slot). */
 export function SlotPicker({
   lang,
   timezone,
@@ -47,8 +47,8 @@ export function SlotPicker({
   const dates = Array.from({ length: days }, (_, i) => addDays(today, i));
   return (
     <div>
-      <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" role="listbox" aria-label="date">
-        {dates.map((d) => {
+      <div className="tpl-fade-r -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pt-1 pb-2" role="listbox" aria-label="date">
+        {dates.map((d, i) => {
           const dt = new Date(`${d}T12:00:00Z`);
           const active = d === date;
           return (
@@ -58,30 +58,30 @@ export function SlotPicker({
               onClick={() => setDate(d)}
               aria-selected={active}
               data-testid={`date-${d}`}
-              className={`flex min-w-[3.75rem] flex-col items-center rounded-xl border px-2 py-2 text-sm ${active ? 'tpl-btn border-transparent' : 'tpl-surface tpl-border'}`}
+              className={`tpl-option tpl-date relative flex h-18 w-14 shrink-0 flex-col items-center justify-center gap-0.5 px-1 ${i === 0 ? 'is-today' : ''}`}
             >
-              <span className="text-xs capitalize opacity-80">{new Intl.DateTimeFormat(intl, { weekday: 'short', timeZone: 'UTC' }).format(dt)}</span>
-              <span className="text-lg font-semibold">{dt.getUTCDate()}</span>
-              <span className="text-[10px] opacity-70">{new Intl.DateTimeFormat(intl, { month: 'short', timeZone: 'UTC' }).format(dt)}</span>
+              <span className="tpl-label">{new Intl.DateTimeFormat(intl, { weekday: 'short', timeZone: 'UTC' }).format(dt)}</span>
+              <span className="text-xl leading-none font-semibold tabular-nums">{dt.getUTCDate()}</span>
+              <span className="text-xs leading-none">{new Intl.DateTimeFormat(intl, { month: 'short', timeZone: 'UTC' }).format(dt)}</span>
             </button>
           );
         })}
       </div>
-      {error && <p className="text-sm text-rose-600">{error}</p>}
-      {!slots && !error && <p className="tpl-muted text-sm">{pt(lang, 'loading')}</p>}
-      {slots && slots.length === 0 && <p className="tpl-muted text-sm">{pt(lang, 'noSlots')}</p>}
+      {error && <p className="tpl-alert px-4 py-3 text-sm" role="alert">{error}</p>}
+      {!slots && !error && (
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-5" role="status" aria-label={pt(lang, 'loading')}>
+          {Array.from({ length: 10 }, (_, i) => (
+            <span key={i} className="tpl-skeleton block h-11" />
+          ))}
+        </div>
+      )}
+      {slots && slots.length === 0 && <p className="tpl-soft tpl-r px-4 py-5 text-center text-sm">{pt(lang, 'noSlots')}</p>}
       {slots && slots.length > 0 && (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
           {slots.map((s) => {
             const active = selected === s.startAt;
             return (
-              <button
-                key={s.startAt}
-                type="button"
-                onClick={() => onSelect(s)}
-                data-testid="slot"
-                className={`rounded-lg border px-2 py-2.5 text-sm font-medium ${active ? 'tpl-btn border-transparent' : 'tpl-surface tpl-border'}`}
-              >
+              <button key={s.startAt} type="button" onClick={() => onSelect(s)} aria-pressed={active} data-testid="slot" className="tpl-slot px-1">
                 {timeOnly(s.startAt, timezone)}
               </button>
             );

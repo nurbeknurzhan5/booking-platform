@@ -2,11 +2,12 @@
 
 import { themeRoot } from '@/lib/theme';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowLeft, ArrowUpRight, CircleAlert, CircleCheck, MessageCircle } from 'lucide-react';
 import type { AppointmentView, PublicPageData, SlotsResponse } from '@/lib/types';
 import { api, ApiError, errorMessage, newIdempotencyKey } from '@/lib/api';
 import { pt, type PublicKey } from '@/lib/i18n-public';
-import { dateTime, minutesLabel, money } from '@/lib/format';
+import { dateOnly, dateTime, minutesLabel, money, timeOnly } from '@/lib/format';
 import { analyticsSession, savedUtm, track } from '@/lib/analytics';
 import { DEV_INBOX_ENABLED } from '@/lib/dev-inbox';
 import { BookingSelect, type Quote } from './BookingSelect';
@@ -276,41 +277,77 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
 
   if (!data.availability.bookingEnabled) {
     return (
-      <div className="tpl flex min-h-screen items-center justify-center p-6 text-center" style={style}>
-        <div>
-          <h1 className="text-xl font-semibold">{t('closedTitle')}</h1>
+      <div className={`${themeClass} flex min-h-screen items-center justify-center p-6 text-center`} style={style}>
+        <div className="max-w-sm">
+          <h1 className="tpl-heading text-2xl">{t('closedTitle')}</h1>
           <p className="tpl-muted mt-2">{t('closedText')}</p>
-          <Link className="tpl-primary mt-4 inline-block underline" href={`/${lang}/b/${data.slug}`}>{t('back')}</Link>
+          <Link className="tpl-link mt-4 inline-block" href={`/${lang}/b/${data.slug}`}>{t('back')}</Link>
         </div>
       </div>
     );
   }
 
+  /* — Общие элементы формы (§6.9): поля .tpl-input с подписью сверху, свои чекбоксы .tpl-check — */
+  const fieldLabel = 'mb-1.5 block text-sm font-medium';
+  const backBtn = (onClick: () => void) => (
+    <button type="button" onClick={onClick} className="tpl-btn-outline tpl-r h-12 flex-1 px-4 font-semibold transition-[background-color,border-color] duration-(--dur-1)">
+      {t('back')}
+    </button>
+  );
+  const privacyLink = (
+    <a href="/legal/privacy" target="_blank" className="tpl-link inline-flex items-center align-middle" aria-label={t('privacy')}>
+      <ArrowUpRight className="size-4" strokeWidth={1.75} aria-hidden />
+    </a>
+  );
+  const check = (props: { checked: boolean; onChange: (v: boolean) => void; testId?: string; required?: boolean; children: ReactNode }) => (
+    <label className="flex cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" required={props.required} checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} className="tpl-check mt-px" data-testid={props.testId} />
+      <span>{props.children}</span>
+    </label>
+  );
+
   const Summary = () =>
     quote ? (
-      <div className="tpl-surface sticky bottom-0 -mx-4 mt-6 flex items-center justify-between border-t tpl-border px-4 py-3 text-sm">
-        <span>{t('duration')}: {minutesLabel(quote.durationMinutes, lang)}</span>
+      <div className="tpl-surface tpl-border tpl-dock sticky bottom-0 -mx-4 mt-6 flex items-center justify-between gap-3 border-t px-4 pt-3 text-sm lg:mx-0 lg:mt-8 lg:rounded-none lg:border-t lg:px-0 lg:pb-3">
+        <span className="tpl-label">{t('duration')} · {minutesLabel(quote.durationMinutes, lang)}</span>
         <span className="text-right">
           {quote.saleDiscountTotal + quote.promoDiscountTotal > 0 && <s className="tpl-muted mr-2">{money(quote.baseTotal)}</s>}
-          <b>{t('total')}: {money(quote.totalPrice)}</b>
+          <span className="tpl-price text-base">{t('total')}: {money(quote.totalPrice)}</span>
         </span>
       </div>
     ) : null;
 
+  const stepLabels: PublicKey[] = ['stepSelect', 'step4', 'step5'];
+
   return (
     <div className={`${themeClass} min-h-screen`} style={style}>
-      <div className={`mx-auto px-4 pb-10 pt-4 ${step === 'select' ? 'max-w-5xl' : 'max-w-xl'}`}>
+      <div className={`mx-auto px-4 pt-4 pb-10 ${step === 'select' ? 'max-w-5xl' : 'max-w-xl'}`}>
         <div className="mb-4 flex items-center justify-between">
-          <Link href={`/${lang}/b/${data.slug}`} className="tpl-primary text-sm">← {data.branch.name}</Link>
+          <Link href={`/${lang}/b/${data.slug}`} className="tpl-primary inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+            <ArrowLeft className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+            {data.branch.name}
+          </Link>
         </div>
         {stepIndex >= 0 && (
-          <ol className="mb-5 flex gap-1" aria-label="progress">
-            {steps.map((s, i) => (
-              <li key={s.key} className={`h-1.5 flex-1 rounded-full ${i <= stepIndex ? 'tpl-btn' : 'tpl-border border'}`} title={t(s.label)} />
-            ))}
-          </ol>
+          <div className="mb-6">
+            <ol className="flex gap-1.5" aria-label="progress">
+              {steps.map((s, i) => (
+                <li key={s.key} className="tpl-r-sm h-1.5 flex-1 overflow-hidden" style={{ background: 'var(--tpl-line)' }} title={t(s.label)}>
+                  {i <= stepIndex && <span key={`${s.key}-${i === stepIndex ? step : 'done'}`} className={`block h-full w-full ${i === stepIndex ? 'tpl-progress-fill' : ''}`} style={i < stepIndex ? { background: 'var(--tpl-primary)' } : undefined} />}
+                </li>
+              ))}
+            </ol>
+            <p className="tpl-label mt-2">
+              {t('stepOf').replace('{n}', String(stepIndex + 1)).replace('{m}', String(steps.length))} · {t(stepLabels[stepIndex]!)}
+            </p>
+          </div>
         )}
-        {error && <div role="alert" className="mb-4 rounded-lg bg-rose-100 px-3 py-2 text-sm text-rose-800">{error}</div>}
+        {error && (
+          <div role="alert" className="tpl-alert mb-5 flex items-start gap-2.5 px-4 py-3 text-sm">
+            <CircleAlert className="tpl-error mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span>{error}</span>
+          </div>
+        )}
 
         {step === 'select' && (
           <BookingSelect
@@ -352,52 +389,43 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
               void joinWaitlist();
             }}
           >
-            <h1 className="mb-2 text-xl font-semibold">{t('waitlistTitle')}</h1>
-            <p className="tpl-muted mb-4 text-sm">{t('waitlistText')}</p>
-            <div className="tpl-surface tpl-border mb-4 rounded-xl border p-3 text-sm">
+            <h1 className="tpl-heading mb-2 text-3xl">{t('waitlistTitle')}</h1>
+            <p className="tpl-muted mb-5 text-sm">{t('waitlistText')}</p>
+            <div className="tpl-card tpl-border mb-5 border p-4 text-sm">
               {selected.map((sid) => {
                 const svc = data.services.find((s) => s.id === sid);
                 const spId = items.find((i) => i.serviceId === sid)?.specialistId;
                 const sp = spId ? data.specialists.find((x) => x.id === spId) : null;
-                return <div key={sid}>{svc?.name}{sp ? ` · ${sp.name}` : ''}</div>;
+                return <div key={sid} className="font-semibold">{svc?.name}{sp ? ` · ${sp.name}` : ''}</div>;
               })}
             </div>
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block text-sm">
-                  {t('waitlistFrom')}
-                  <input type="date" required value={wlFrom} min={localISODate(data.branch.timezone)} onChange={(e) => setWlFrom(e.target.value)} className="tpl-surface tpl-border mt-1 w-full rounded-lg border px-3 py-2.5" data-testid="wl-from" />
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className={fieldLabel}>{t('waitlistFrom')}</span>
+                  <input type="date" required value={wlFrom} min={localISODate(data.branch.timezone)} onChange={(e) => setWlFrom(e.target.value)} className="tpl-input" data-testid="wl-from" />
                 </label>
-                <label className="block text-sm">
-                  {t('waitlistTo')}
-                  <input type="date" required value={wlTo} min={wlFrom} onChange={(e) => setWlTo(e.target.value)} className="tpl-surface tpl-border mt-1 w-full rounded-lg border px-3 py-2.5" data-testid="wl-to" />
+                <label className="block">
+                  <span className={fieldLabel}>{t('waitlistTo')}</span>
+                  <input type="date" required value={wlTo} min={wlFrom} onChange={(e) => setWlTo(e.target.value)} className="tpl-input" data-testid="wl-to" />
                 </label>
               </div>
-              <label className="block text-sm">
-                {t('name')}
-                <input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" className="tpl-surface tpl-border mt-1 w-full rounded-lg border px-3 py-2.5" data-testid="wl-name" />
+              <label className="block">
+                <span className={fieldLabel}>{t('name')}</span>
+                <input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" className="tpl-input" data-testid="wl-name" />
               </label>
-              <label className="block text-sm">
-                {t('phone')}
-                <input required type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 7__ ___ __ __" autoComplete="tel" className="tpl-surface tpl-border mt-1 w-full rounded-lg border px-3 py-2.5" data-testid="wl-phone" />
+              <label className="block">
+                <span className={fieldLabel}>{t('phone')}</span>
+                <input required type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 7__ ___ __ __" autoComplete="tel" className="tpl-input font-mono" data-testid="wl-phone" />
               </label>
               <input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} name="website" aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 opacity-0" />
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" required checked={consentPd} onChange={(e) => setConsentPd(e.target.checked)} className="mt-0.5 h-4 w-4" data-testid="wl-consent" />
-                <span>{t('consentPd')} (<a href="/legal/privacy" target="_blank" className="underline">↗</a>)</span>
-              </label>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={consentNotify} onChange={(e) => setConsentNotify(e.target.checked)} className="mt-0.5 h-4 w-4" />
-                <span>{t('consentNotify')}</span>
-              </label>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={consentWa} onChange={(e) => setConsentWa(e.target.checked)} className="mt-0.5 h-4 w-4" />
-                <span>{t('consentWa')}</span>
-              </label>
+              {check({ checked: consentPd, onChange: setConsentPd, testId: 'wl-consent', required: true, children: <>{t('consentPd')} {privacyLink}</> })}
+              {check({ checked: consentNotify, onChange: setConsentNotify, children: t('consentNotify') })}
+              {check({ checked: consentWa, onChange: setConsentWa, children: t('consentWa') })}
             </div>
-            <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => setStep('select')} className="tpl-surface tpl-border flex-1 rounded-xl border py-3">{t('back')}</button>
-              <button type="submit" disabled={busy || !consentPd || !selected.length} className="tpl-btn flex-1 rounded-xl py-3 font-semibold disabled:opacity-40" data-testid="wl-get-code">{t('getCode')}</button>
+            <div className="mt-6 flex gap-2">
+              {backBtn(() => setStep('select'))}
+              <button type="submit" disabled={busy || !consentPd || !selected.length} className="tpl-btn tpl-r h-12 flex-1 px-4 font-semibold" data-testid="wl-get-code">{t('getCode')}</button>
             </div>
           </form>
         )}
@@ -409,8 +437,8 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
               void confirmWaitlist();
             }}
           >
-            <h1 className="mb-2 text-xl font-semibold">{t('waitlistTitle')}</h1>
-            <p className="tpl-muted mb-4 text-sm">{t('codeSent')} {phone}</p>
+            <h1 className="tpl-heading mb-2 text-3xl">{t('waitlistTitle')}</h1>
+            <p className="tpl-muted mb-5 text-sm">{t('codeSent')} <span className="font-mono whitespace-nowrap">{phone}</span></p>
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -418,28 +446,28 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
               autoComplete="one-time-code"
               placeholder="••••••"
               aria-label={t('code')}
-              className="tpl-surface tpl-border w-full rounded-xl border px-4 py-3 text-center font-mono text-2xl tracking-[0.5em]"
+              className="tpl-input text-center font-mono text-2xl tracking-[0.5em]"
               data-testid="wl-otp"
             />
-            <button type="submit" disabled={busy || code.length !== 6} className="tpl-btn mt-4 w-full rounded-xl py-3 font-semibold disabled:opacity-40" data-testid="wl-confirm">{t('waitlistConfirm')}</button>
+            <button type="submit" disabled={busy || code.length !== 6} className="tpl-btn tpl-r mt-4 h-12 w-full px-4 font-semibold" data-testid="wl-confirm">{t('waitlistConfirm')}</button>
             <div className="mt-3 text-sm">
-              <button type="button" onClick={() => void resendWaitlist()} className="tpl-primary underline">{t('resend')}</button>
+              <button type="button" onClick={() => void resendWaitlist()} className="tpl-link min-h-11 sm:min-h-0">{t('resend')}</button>
             </div>
           </form>
         )}
 
         {step === 'waitlistDone' && (
-          <section className="text-center" data-testid="waitlist-done">
-            <div className="tpl-btn mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full text-3xl">✓</div>
-            <h1 className="text-2xl font-semibold">{wlLeft ? t('waitlistLeft') : t('waitlistDone')}</h1>
+          <section className="animate-rise text-center" data-testid="waitlist-done">
+            <CircleCheck className="tpl-primary mx-auto mb-3 size-10" strokeWidth={1.75} aria-hidden />
+            <h1 className="tpl-heading text-3xl">{wlLeft ? t('waitlistLeft') : t('waitlistDone')}</h1>
             {!wlLeft && <p className="tpl-muted mt-2 text-sm">{t('waitlistDoneText')}</p>}
-            <div className="tpl-surface tpl-border mt-5 rounded-xl border p-4 text-left text-sm">
-              {selected.map((sid) => <div key={sid}>{data.services.find((s) => s.id === sid)?.name}</div>)}
-              <div className="tpl-muted mt-1">{wlFrom} — {wlTo}</div>
+            <div className="tpl-card tpl-border mt-6 border p-4 text-left text-sm">
+              {selected.map((sid) => <div key={sid} className="font-semibold">{data.services.find((s) => s.id === sid)?.name}</div>)}
+              <div className="tpl-label mt-1 tabular-nums">{wlFrom} — {wlTo}</div>
             </div>
-            <div className="mt-5 flex flex-col items-center gap-3">
-              <Link href={`/${lang}/b/${data.slug}`} className="tpl-btn inline-block rounded-xl px-6 py-3 font-semibold">{t('back')}</Link>
-              {!wlLeft && <button type="button" onClick={() => void leaveWaitlist()} className="tpl-primary text-sm underline">{t('waitlistLeave')}</button>}
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <Link href={`/${lang}/b/${data.slug}`} className="tpl-btn tpl-r inline-flex h-12 items-center px-6 font-semibold">{t('back')}</Link>
+              {!wlLeft && <button type="button" onClick={() => void leaveWaitlist()} className="tpl-link min-h-11 text-sm sm:min-h-0">{t('waitlistLeave')}</button>}
             </div>
           </section>
         )}
@@ -451,80 +479,86 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
               void submitHold();
             }}
           >
-            <h1 className="mb-4 text-xl font-semibold">{t('step4')}</h1>
-            <div className="space-y-3">
-              <label className="block text-sm">
-                {t('name')}
-                <input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" className="tpl-surface tpl-border mt-1 w-full rounded-lg border px-3 py-2.5" data-testid="name" />
+            <h1 className="tpl-heading mb-5 text-3xl">{t('step4')}</h1>
+            <div className="space-y-4">
+              <label className="block">
+                <span className={fieldLabel}>{t('name')}</span>
+                <input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" className="tpl-input" data-testid="name" />
               </label>
-              <label className="block text-sm">
-                {t('phone')}
-                <input required type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 7__ ___ __ __" autoComplete="tel" className="tpl-surface tpl-border mt-1 w-full rounded-lg border px-3 py-2.5" data-testid="phone" />
+              <label className="block">
+                <span className={fieldLabel}>{t('phone')}</span>
+                <input required type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 7__ ___ __ __" autoComplete="tel" className="tpl-input font-mono" data-testid="phone" />
               </label>
-              <label className="block text-sm">
-                {t('comment')}
-                <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} maxLength={1000} className="tpl-surface tpl-border mt-1 w-full rounded-lg border px-3 py-2" />
+              <label className="block">
+                <span className={fieldLabel}>{t('comment')}</span>
+                <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} maxLength={1000} className="tpl-input" />
               </label>
               <div className="flex gap-2">
-                <input value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} placeholder={t('promoCode')} className="tpl-surface tpl-border flex-1 rounded-lg border px-3 py-2 font-mono" />
-                <button type="button" onClick={() => { setError(null); setAppliedPromo(promo.trim() || undefined); }} className="tpl-surface tpl-border rounded-lg border px-3 text-sm">{t('apply')}</button>
+                <input value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} placeholder={t('promoCode')} aria-label={t('promoCode')} className="tpl-input min-w-0 flex-1 font-mono" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setAppliedPromo(promo.trim() || undefined);
+                  }}
+                  className="tpl-btn-outline tpl-r-sm shrink-0 px-4 text-sm font-semibold transition-[background-color,border-color] duration-(--dur-1)"
+                >
+                  {t('apply')}
+                </button>
               </div>
               {/* honeypot для ботов — скрыт от людей */}
               <input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} name="website" aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 opacity-0" />
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" required checked={consentPd} onChange={(e) => setConsentPd(e.target.checked)} className="mt-0.5 h-4 w-4" data-testid="consent" />
-                <span>
-                  {t('consentPd')} (<a href="/legal/privacy" target="_blank" className="underline">↗</a>)
-                </span>
-              </label>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={consentNotify} onChange={(e) => setConsentNotify(e.target.checked)} className="mt-0.5 h-4 w-4" />
-                <span>{t('consentNotify')}</span>
-              </label>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={consentWa} onChange={(e) => setConsentWa(e.target.checked)} className="mt-0.5 h-4 w-4" />
-                <span>{t('consentWa')}</span>
-              </label>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={consentMarketing} onChange={(e) => setConsentMarketing(e.target.checked)} className="mt-0.5 h-4 w-4" data-testid="consent-marketing" />
-                <span>{t('consentMarketing')}</span>
-              </label>
+              <div className="space-y-3 pt-1">
+                {check({ checked: consentPd, onChange: setConsentPd, testId: 'consent', required: true, children: <>{t('consentPd')} {privacyLink}</> })}
+                {check({ checked: consentNotify, onChange: setConsentNotify, children: t('consentNotify') })}
+                {check({ checked: consentWa, onChange: setConsentWa, children: t('consentWa') })}
+                {check({ checked: consentMarketing, onChange: setConsentMarketing, testId: 'consent-marketing', children: t('consentMarketing') })}
+              </div>
             </div>
             <Summary />
             <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => setStep('select')} className="tpl-surface tpl-border flex-1 rounded-xl border py-3">{t('back')}</button>
-              <button type="submit" disabled={busy || !consentPd} className="tpl-btn flex-1 rounded-xl py-3 font-semibold disabled:opacity-40" data-testid="get-code">{t('getLink')}</button>
+              {backBtn(() => setStep('select'))}
+              <button type="submit" disabled={busy || !consentPd} className="tpl-btn tpl-r h-12 flex-1 px-4 font-semibold" data-testid="get-code">{t('getLink')}</button>
             </div>
           </form>
         )}
 
         {step === 'otp' && hold && (
           <section data-testid="link-sent">
-            <h1 className="mb-2 text-xl font-semibold">{t('linkSentTitle')}</h1>
-            <p className="mb-1 text-sm">
-              {t('linkSent')} <b>{hold.appointment.client.phone}</b>
-            </p>
-            <p className="tpl-muted mb-4 text-sm">{t('linkSentHint')}</p>
+            <h1 className="tpl-heading mb-2 text-3xl">{t('linkSentTitle')}</h1>
+            <div className="tpl-card tpl-border mt-4 flex items-start gap-3 border p-4 text-sm">
+              <MessageCircle className="tpl-primary mt-0.5 size-6 shrink-0" strokeWidth={1.75} aria-hidden />
+              <div>
+                <p>
+                  {t('linkSent')} <b className="font-mono whitespace-nowrap">{hold.appointment.client.phone}</b>
+                </p>
+                <p className="tpl-muted mt-1">{t('linkSentHint')}</p>
+              </div>
+            </div>
             {hold.testInbox && DEV_INBOX_ENABLED && (
-              <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="test-mode">
-                <b>{t('testModeTitle')}.</b> {t('testModeText')}{' '}
-                <a href={`/dev/phone?phone=${encodeURIComponent(hold.appointment.client.phone)}`} target="_blank" rel="noreferrer" className="font-semibold underline" data-testid="open-test-phone">
-                  {t('openTestPhone')} ↗
-                </a>
+              <div className="tpl-dashed tpl-r-sm mt-4 p-3 text-sm" data-testid="test-mode">
+                <p className="tpl-label mb-1">{t('testModeTitle')}</p>
+                <p>
+                  {t('testModeText')}{' '}
+                  <a href={`/dev/phone?phone=${encodeURIComponent(hold.appointment.client.phone)}`} target="_blank" rel="noreferrer" className="tpl-link inline-flex items-center gap-1 font-semibold" data-testid="open-test-phone">
+                    {t('openTestPhone')}
+                    <ArrowUpRight className="size-4" strokeWidth={1.75} aria-hidden />
+                  </a>
+                </p>
               </div>
             )}
-            <div className="tpl-soft tpl-r flex items-center gap-3 p-4 text-sm">
+            <div className="tpl-soft tpl-r mt-4 flex items-center gap-3 p-4 text-sm">
               <span className="relative flex h-3 w-3">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--tpl-primary)] opacity-60" />
                 <span className="relative inline-flex h-3 w-3 rounded-full bg-[var(--tpl-primary)]" />
               </span>
               <span className="flex-1">{t('waitingConfirm')}</span>
-              <span className={holdLeft < 60 ? 'text-rose-600' : 'tpl-muted'}>
+              <span className={`font-mono tabular-nums ${holdLeft < 60 ? 'tpl-error' : 'tpl-muted'}`}>
                 {holdLeft > 0 ? `${Math.floor(holdLeft / 60)}:${String(holdLeft % 60).padStart(2, '0')}` : t('holdExpired')}
               </span>
             </div>
-            <div className="tpl-surface tpl-border mt-4 rounded-xl border p-3 text-sm">
-              <div>{dateTime(hold.appointment.startAt, data.branch.timezone, lang)}</div>
+            <div className="tpl-card tpl-border mt-4 border p-4 text-sm">
+              <div className="font-semibold">{dateTime(hold.appointment.startAt, data.branch.timezone, lang)}</div>
               {hold.appointment.items.map((i) => (
                 <div key={i.id} className="tpl-muted">
                   {i.serviceName}
@@ -533,33 +567,47 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
                   {i.places?.length ? ` · ${i.places.join(', ')}` : ''}
                 </div>
               ))}
-              <div className="mt-1 font-semibold">{t('total')}: {money(hold.appointment.price.total)}</div>
+              <div className="tpl-price mt-2">{t('total')}: {money(hold.appointment.price.total)}</div>
             </div>
             {resent && <p className="tpl-muted mt-3 text-sm">{t('linkResent')}</p>}
-            <div className="mt-3 flex justify-between text-sm">
-              <button type="button" onClick={() => void resend()} className="tpl-primary underline" data-testid="resend-link">{t('resendLink')}</button>
-              {hold.appointment.hold?.extensionCount === 0 && <button type="button" onClick={() => void extend()} className="tpl-primary underline">{t('extend')}</button>}
+            <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+              <button type="button" onClick={() => void resend()} className="tpl-link min-h-11 sm:min-h-0" data-testid="resend-link">{t('resendLink')}</button>
+              {hold.appointment.hold?.extensionCount === 0 && <button type="button" onClick={() => void extend()} className="tpl-link min-h-11 sm:min-h-0">{t('extend')}</button>}
             </div>
           </section>
         )}
 
         {step === 'done' && done && (
-          <section className="text-center" data-testid="booking-done">
-            <div className="tpl-btn mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full text-3xl">✓</div>
-            <h1 className="text-2xl font-semibold">{t('success')}</h1>
-            <p className="tpl-muted mt-2 text-sm">{t('successText')}</p>
-            <div className="tpl-surface tpl-border mt-5 rounded-xl border p-4 text-left text-sm">
-              <div className="font-medium">{dateTime(done.appointment.startAt, data.branch.timezone, lang)}</div>
-              {done.appointment.items.map((i) => (
-                <div key={i.id} className="tpl-muted">{i.serviceName}{i.specialistName ? ` · ${i.specialistName}` : ''}</div>
-              ))}
-              <div className="mt-1 font-semibold">{money(done.appointment.price.total)}</div>
+          <section className="mx-auto max-w-md animate-rise" data-testid="booking-done">
+            <div className="tpl-card tpl-border ticket border text-center" style={{ '--cut': '62%' } as CSSProperties}>
+              <div className="px-6 pt-7 pb-6">
+                <CircleCheck className="tpl-primary mx-auto size-7" strokeWidth={1.75} aria-hidden />
+                <h1 className="tpl-heading mt-2 text-2xl">{t('success')}</h1>
+                <p className="mt-4 font-mono text-5xl leading-none font-medium tabular-nums">{timeOnly(done.appointment.startAt, data.branch.timezone)}</p>
+                <p className="tpl-label mt-2">{dateOnly(done.appointment.startAt, data.branch.timezone, lang)}</p>
+                <div className="mt-4 space-y-0.5 text-sm">
+                  {done.appointment.items.map((i) => (
+                    <div key={i.id}>
+                      <span className="font-semibold">{i.serviceName}</span>
+                      {i.specialistName ? <span className="tpl-muted"> · {i.specialistName}</span> : null}
+                    </div>
+                  ))}
+                  {data.branch.address && <div className="tpl-muted">{data.branch.address}</div>}
+                </div>
+              </div>
+              <div className="tpl-tear mx-6" aria-hidden />
+              <div className="px-6 pt-4 pb-6">
+                <p className="tpl-price text-lg">{money(done.appointment.price.total)}</p>
+                <p className="tpl-muted mt-2 text-sm">{t('successText')}</p>
+              </div>
             </div>
-            {done.manageToken ? (
-              <Link href={`/${lang}/manage/${done.manageToken}`} className="tpl-btn mt-5 inline-block rounded-xl px-6 py-3 font-semibold" data-testid="manage-link">{t('manageLink')}</Link>
-            ) : (
-              <p className="tpl-muted mt-4 text-sm" data-testid="manage-in-message">{t('manageInMessage')}</p>
-            )}
+            <div className="mt-6 text-center">
+              {done.manageToken ? (
+                <Link href={`/${lang}/manage/${done.manageToken}`} className="tpl-btn tpl-r inline-flex h-12 items-center px-6 font-semibold" data-testid="manage-link">{t('manageLink')}</Link>
+              ) : (
+                <p className="tpl-muted text-sm" data-testid="manage-in-message">{t('manageInMessage')}</p>
+              )}
+            </div>
           </section>
         )}
       </div>

@@ -1,67 +1,270 @@
 'use client';
 
-import { Clock, MapPin, Phone } from 'lucide-react';
+import { ArrowRight, MapPin, PenLine, Phone, Star } from 'lucide-react';
 import { DARK_BRANDS, SocialIcon } from './SocialIcon';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { PublicPageData } from '@/lib/types';
 import { pt } from '@/lib/i18n-public';
 import { money, minutesLabel, weekdayName, formatPhone, shortDate } from '@/lib/format';
 import { captureUtm, track } from '@/lib/analytics';
 import { themeRoot } from '@/lib/theme';
 import { apiPath } from '@/lib/api-path';
+import { BrandMark } from '@/components/Brand';
 import { MapBlock } from './MapBlock';
 
-
 type Key = Parameters<typeof pt>[1];
+type Lang = PublicPageData['locale'];
 
-/** Звёзды рейтинга. */
-const Stars = ({ value }: { value: number }) => (
-  <span className="tpl-accent" aria-label={`${value} / 5`}>
-    {'★'.repeat(Math.round(value))}
-    <span className="opacity-25">{'★'.repeat(5 - Math.round(value))}</span>
-  </span>
-);
+const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
+
+/** Форма слова по числу: forms = «услуга|услуги|услуг» (ru); для kk и en — единственное/множественное. */
+function plural(n: number, forms: string, lang: Lang): string {
+  const [one, few, many] = forms.split('|') as [string, string?, string?];
+  if (lang !== 'ru') return n === 1 ? one : (few ?? one);
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few ?? one;
+  return many ?? few ?? one;
+}
+
+const toMin = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+
+/** Звёзды рейтинга: lucide Star, заливка цветом акцента темы; пустые — контур 35 %. */
+function Stars({ value, size = 16 }: { value: number; size?: number }) {
+  const full = Math.round(value);
+  return (
+    <span className="tpl-star inline-flex gap-0.5" role="img" aria-label={`${value} / 5`}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <Star key={i} width={size} height={size} strokeWidth={1.75} fill={i < full ? 'currentColor' : 'none'} className={i < full ? '' : 'opacity-35'} aria-hidden />
+      ))}
+    </span>
+  );
+}
+
+type Density = 'air' | 'main' | 'ref';
+
+/** Секция страницы: три плотности (§3.3) — воздушная, основная, справочная. */
+function Section({
+  id,
+  title,
+  children,
+  density = 'main',
+  soft,
+  count,
+  num,
+  center,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+  density?: Density;
+  soft?: boolean;
+  count?: string;
+  num?: string;
+  center?: boolean;
+}) {
+  const pad = density === 'air' ? 'py-20 sm:py-28' : density === 'ref' ? 'py-10 sm:py-14' : 'py-14 sm:py-20';
+  return (
+    <section id={id} className={cx('scroll-mt-16 px-4', pad, soft && 'tpl-soft')}>
+      <div className={cx('mx-auto max-w-6xl', center && 'tpl-titles-center')}>
+        <div className={cx(density === 'ref' ? 'mb-5' : 'mb-8 sm:mb-10', center && 'text-center')}>
+          {num && <p className="tpl-label mb-2">{num}</p>}
+          <div className={cx('flex flex-wrap items-baseline gap-x-3 gap-y-1', center && 'justify-center')}>
+            <h2 className={cx('tpl-heading tpl-section-title', density === 'ref' ? 'text-xl' : 'text-3xl sm:text-4xl')}>{title}</h2>
+            {count && <span className="tpl-label">{count}</span>}
+          </div>
+        </div>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** Состояние «сейчас» по часовому поясу филиала — считается только в браузере (без рассинхрона SSR). */
+interface Now {
+  wd: number; // 1..7, пн = 1
+  min: number; // минуты от полуночи
+}
+
+function nowIn(timezone: string): Now {
+  const parts = new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: timezone }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(get('weekday')) + 1;
+  return { wd, min: Number(get('hour')) * 60 + Number(get('minute')) };
+}
+
+/** Быстрый блок «Сегодня» (§6.3): часы сегодня с мини-линейкой, адрес, цены, связь. */
+function QuickBlock({ data, now, vertical, hasMap }: { data: PublicPageData; now: Now | null; vertical?: boolean; hasMap: boolean }) {
+  const lang = data.locale;
+  const t = (k: Key) => pt(lang, k);
+  const bookable = data.services.filter((s) => s.onlineBooking);
+  const minPrice = bookable.length ? Math.min(...bookable.map((s) => s.price)) : null;
+
+  let status: ReactNode = <span className="tpl-skeleton block h-5 w-36" aria-hidden />;
+  let ruler: ReactNode = <span className="tpl-skeleton mt-3 block h-3 w-full" aria-hidden />;
+  if (now) {
+    const today = data.schedule.find((d) => d.weekday === now.wd)?.intervals ?? [];
+    const tomorrow = data.schedule.find((d) => d.weekday === (now.wd % 7) + 1)?.intervals ?? [];
+    const current = today.find((i) => toMin(i.start) <= now.min && now.min < toMin(i.end));
+    const later = today.find((i) => toMin(i.start) > now.min);
+    const open = !!current;
+    const text = current
+      ? t('openUntil').replace('{t}', current.end)
+      : later
+        ? t('opensAt').replace('{t}', later.start)
+        : !today.length
+          ? t('dayOffToday')
+          : tomorrow.length
+            ? t('opensTomorrow').replace('{t}', tomorrow[0]!.start)
+            : t('closedNow');
+    status = (
+      <span className="flex items-center gap-2">
+        <span className={cx('size-2 shrink-0 rounded-full', open ? 'tpl-open-dot' : 'border tpl-border')} aria-hidden />
+        {text}
+      </span>
+    );
+    if (today.length) {
+      const start = Math.min(...today.map((i) => toMin(i.start)));
+      const end = Math.max(...today.map((i) => toMin(i.end)));
+      const span = Math.max(60, end - start);
+      const pos = (now.min - start) / span;
+      ruler = (
+        <span className="mt-3 block" aria-hidden>
+          <span className="tpl-muted ruler relative block h-3" style={{ '--hours': Math.max(1, Math.round(span / 60)) } as CSSProperties}>
+            {pos >= 0 && pos <= 1 && (
+              <span
+                className="absolute bottom-0 size-2 -translate-x-1/2 translate-y-1/2 rounded-full"
+                style={{ left: `${pos * 100}%`, background: 'var(--tpl-accent)', boxShadow: '0 0 0 2px var(--tpl-surface)' }}
+              />
+            )}
+          </span>
+          <span className="tpl-label mt-1.5 flex justify-between tabular-nums">
+            <span>{today[0]!.start}</span>
+            <span>{today[today.length - 1]!.end}</span>
+          </span>
+        </span>
+      );
+    } else ruler = null;
+  }
+
+  const cells: Array<{ key: string; label: string; body: ReactNode }> = [
+    { key: 'today', label: t('today'), body: <>{status}{ruler}</> },
+  ];
+  if (data.branch.address)
+    cells.push({
+      key: 'address',
+      label: t('address'),
+      body: (
+        <>
+          <span className="line-clamp-2">{data.branch.address}</span>
+          {hasMap && <a href="#map" className="tpl-link mt-1 inline-block text-sm font-normal">{t('map')}</a>}
+        </>
+      ),
+    });
+  if (minPrice !== null) cells.push({ key: 'prices', label: t('prices'), body: <span className="tpl-price">{t('priceFrom').replace('{p}', money(minPrice))}</span> });
+  cells.push({
+    key: 'contact',
+    label: t('contact'),
+    body: data.branch.phone ? (
+      <a href={`tel:${data.branch.phone}`} className="tpl-link whitespace-nowrap">{formatPhone(data.branch.phone)}</a>
+    ) : (
+      <span>
+        {bookable.length} {plural(bookable.length, t('svcForms'), lang)}
+        {data.specialists.length > 0 && ` · ${data.specialists.length} ${plural(data.specialists.length, t('masterForms'), lang)}`}
+      </span>
+    ),
+  });
+  const odd = cells.length % 2 === 1;
+
+  return (
+    <div
+      className={cx('tpl-card grid gap-px overflow-hidden text-left', vertical ? 'grid-cols-1' : cx('grid-cols-2', MD_COLS[cells.length]))}
+      style={{ background: 'var(--tpl-line)' }}
+      data-testid="quick-block"
+    >
+      {cells.map((c, i) => (
+        <div key={c.key} className={cx('tpl-surface min-w-0 p-4 sm:p-5', !vertical && odd && i === 0 && 'col-span-2 md:col-span-1')}>
+          <p className="tpl-label mb-1.5">{c.label}</p>
+          <div className="text-base font-semibold">{c.body}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const MD_COLS: Record<number, string> = { 1: 'md:grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' };
+const REF_SECTIONS = new Set(['schedule', 'contacts', 'map', 'socials']);
 
 /** Публичная страница филиала (§13) в выбранной теме (макет + стиль + цветовая схема). */
 export function PublicPageView({ data, preview = false, device }: { data: PublicPageData; preview?: boolean; device?: 'mobile' | 'desktop' }) {
   const lang = data.locale;
   const t = (k: Key) => pt(lang, k);
   const { style, className, theme } = themeRoot(data.template);
-  const c = data.template.colors;
+  const layout = data.template.layout;
   const bookingOpen = data.availability.bookingEnabled && data.availability.mode === 'open';
   const bookHref = `/${lang}/b/${data.slug}/book`;
   const pos = data.template.bookingButtonPosition;
-  const centered = theme.hero === 'centered' || data.template.layout === 'luxe';
+  const centered = theme.hero === 'centered' || layout === 'luxe';
+  const centerTitles = layout === 'classic' || layout === 'luxe';
   const [canEdit, setCanEdit] = useState<{ canEdit: boolean; organizationId?: string; branchId?: string } | null>(null);
-  // День недели по часовому поясу филиала — только в браузере, чтобы разметка сервера и клиента совпадала.
-  const [todayWd, setTodayWd] = useState<number | null>(null);
+  // День недели и время по часовому поясу филиала — только в браузере, чтобы разметка сервера и клиента совпадала.
+  const [now, setNow] = useState<Now | null>(null);
+  const todayWd = now?.wd ?? null;
+  // Плавающая кнопка записи появляется, когда кнопка в hero ушла из вида.
+  const heroBtnRef = useRef<HTMLAnchorElement>(null);
+  const [showFloat, setShowFloat] = useState(false);
 
   useEffect(() => {
-    const wd = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: data.branch.timezone }).format(new Date());
-    setTodayWd(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(wd) + 1);
-    if (preview) return;
+    setNow(nowIn(data.branch.timezone));
+    const id = setInterval(() => setNow(nowIn(data.branch.timezone)), 60_000);
+    if (preview) return () => clearInterval(id);
     const utm = captureUtm(new URLSearchParams(location.search));
     track(data.slug, 'page_view', { utm });
     fetch(`/api/v1${apiPath`/public/pages/${data.slug}/can-edit`}`, { credentials: 'same-origin' })
       .then((r) => r.json())
       .then(setCanEdit)
       .catch(() => undefined);
+    return () => clearInterval(id);
   }, [data.slug, data.branch.timezone, preview]);
+
+  useEffect(() => {
+    if (!bookingOpen || pos !== 'floating') return;
+    const el = heroBtnRef.current;
+    if (!el) {
+      setShowFloat(true);
+      return;
+    }
+    const io = new IntersectionObserver((e) => setShowFloat(!e.some((x) => x.isIntersecting)));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [bookingOpen, pos]);
 
   const onBookClick = () => {
     if (!preview) track(data.slug, 'booking_click');
   };
 
-  const BookButton = ({ big }: { big?: boolean }) =>
+  /** Кнопка записи. Текст «Записаться онлайн» всегда первый, стрелка — после (e2e). Функция, а не компонент: ссылка не пересоздаётся. */
+  const bookButton = (kind: 'big' | 'small' | 'bar', ref?: RefObject<HTMLAnchorElement | null>) =>
     bookingOpen ? (
       <Link
+        ref={ref}
         href={preview ? '#' : bookHref}
         onClick={onBookClick}
-        className={`tpl-btn tpl-pill inline-flex items-center justify-center gap-2 font-semibold shadow-lg transition-transform hover:-translate-y-0.5 ${big ? 'px-8 py-4 text-base sm:text-lg' : 'px-5 py-2.5 text-sm'}`}
+        className={cx(
+          'tpl-btn tpl-pill inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap',
+          kind === 'big' && 'h-14 px-7 text-base',
+          kind === 'small' && 'h-9 px-4 text-sm',
+          kind === 'bar' && 'h-12 w-full px-6 text-base md:w-auto',
+        )}
         data-testid="book-button"
       >
-        {t('book')} <span aria-hidden>→</span>
+        {t('book')}
+        <ArrowRight className={cx('shrink-0', kind === 'small' ? 'size-4' : 'size-5')} strokeWidth={2} aria-hidden />
       </Link>
     ) : null;
 
@@ -88,6 +291,7 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
 
   const order = data.template.sectionOrder;
   const has = (s: string) => order.includes(s);
+  const hasMap = has('map') && !!data.branch.map;
   const nav = (
     [
       ['services', 'services'],
@@ -98,31 +302,38 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
     ] as Array<[string, Key]>
   ).filter(([s]) => has(s) && (s !== 'resources' || !!data.resources?.length) && (s !== 'specialists' || data.specialists.length > 0));
 
-  const Section = ({ id, title, children, soft }: { id: string; title: string; children: ReactNode; soft?: boolean }) => (
-    <section id={id} className={`scroll-mt-16 px-4 py-12 sm:py-16 ${soft ? 'tpl-soft' : ''}`}>
-      <div className="mx-auto max-w-6xl">
-        <h2 className={`tpl-heading mb-8 text-2xl sm:text-3xl ${centered ? 'text-center' : ''}`}>{title}</h2>
-        {children}
-      </div>
-    </section>
-  );
-
   const cover = data.content.cover;
+  const quick = <QuickBlock data={data} now={now} hasMap={hasMap} />;
+
   const heroInfo = (light: boolean) => (
     <>
-      {data.content.logo && <img src={data.content.logo.thumb} alt="" className={`tpl-r mb-5 h-16 w-16 object-cover shadow-md ${centered ? 'mx-auto' : ''}`} />}
-      <h1 className="tpl-heading text-4xl leading-[1.05] sm:text-6xl">{data.content.title}</h1>
-      {data.content.tagline && <p className={`mt-4 max-w-2xl text-lg sm:text-xl ${light ? 'text-white/85' : 'tpl-muted'} ${centered ? 'mx-auto' : ''}`}>{data.content.tagline}</p>}
-      <div className={`mt-5 flex flex-wrap gap-2 text-sm ${centered ? 'justify-center' : ''}`}>
-        {data.branch.address && <span className={`tpl-pill px-3 py-1 ${light ? 'bg-white/15 text-white backdrop-blur' : 'tpl-chip'}`}><MapPin className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />{data.branch.address}</span>}
+      {data.content.logo && <img src={data.content.logo.thumb} alt="" className={cx('tpl-r mb-6 size-16 object-cover', centered && 'mx-auto')} />}
+      <h1 className={cx('tpl-heading leading-[1.05]', theme.hero === 'minimal' ? 'text-5xl sm:text-7xl' : 'text-4xl sm:text-6xl')}>{data.content.title}</h1>
+      {data.content.tagline && <p className={cx('mt-4 max-w-2xl text-lg sm:text-xl', light ? 'text-white/85' : 'tpl-muted', centered && 'mx-auto')}>{data.content.tagline}</p>}
+      <div className={cx('mt-5 flex flex-wrap gap-2 text-sm', centered && 'justify-center')}>
+        {data.branch.address && (
+          <span className={cx('tpl-pill inline-flex items-center gap-1.5 px-3 py-1', light ? 'border border-white/20 bg-black/40 text-white' : 'tpl-chip')}>
+            <MapPin className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+            {data.branch.address}
+          </span>
+        )}
         {data.reviews.average !== null && (
-          <span className={`tpl-pill px-3 py-1 ${light ? 'bg-white/15 text-white backdrop-blur' : 'tpl-chip'}`}>★ {data.reviews.average} · {data.reviews.count} {t('reviews').toLowerCase()}</span>
+          <span className={cx('tpl-pill inline-flex items-center gap-1.5 px-3 py-1', light ? 'border border-white/20 bg-black/40 text-white' : 'tpl-chip')}>
+            <Star className="size-3.5 shrink-0" strokeWidth={1.75} fill="currentColor" aria-hidden />
+            {data.reviews.average} · {data.reviews.count} {t('reviews').toLowerCase()}
+          </span>
         )}
       </div>
-      <div className={`mt-8 flex flex-wrap items-center gap-3 ${centered ? 'justify-center' : ''}`}>
-        <BookButton big />
+      <div className={cx('mt-8 flex flex-wrap items-center gap-3', centered && 'justify-center')}>
+        {bookButton('big', heroBtnRef)}
         {has('services') && (
-          <a href="#services" className={`tpl-pill px-6 py-4 text-base font-semibold ${light ? 'border border-white/50 text-white hover:bg-white/10' : 'tpl-border border hover:opacity-80'}`}>
+          <a
+            href="#services"
+            className={cx(
+              'tpl-pill inline-flex h-14 items-center px-6 text-base font-semibold transition-[background-color,border-color] duration-(--dur-1)',
+              light ? 'border-2 border-white/50 text-white hover:bg-white/10' : 'tpl-btn-outline',
+            )}
+          >
             {t('seePrices')}
           </a>
         )}
@@ -133,27 +344,41 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
   const hero = (): ReactNode => {
     if (theme.hero === 'cover') {
       return (
-        <header key="hero" className="relative isolate overflow-hidden">
-          {cover ? (
-            <img src={cover.large ?? cover.medium} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
-          ) : (
-            <div className="absolute inset-0 -z-10" style={{ background: `linear-gradient(135deg, ${c.primary}, ${c.accent})` }} />
-          )}
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 to-black/15" />
-          <div className={`mx-auto flex min-h-[64vh] max-w-6xl flex-col justify-end px-4 pb-14 pt-24 text-white ${centered ? 'items-center text-center' : ''}`}>{heroInfo(true)}</div>
-        </header>
+        <div key="hero">
+          <header className="relative isolate overflow-hidden">
+            {cover ? (
+              <img src={cover.large ?? cover.medium} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+            ) : (
+              <div className="absolute inset-0 -z-10" style={{ background: 'color-mix(in srgb, var(--tpl-primary) 80%, black)' }} />
+            )}
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />
+            <div className={cx('mx-auto flex min-h-[min(64vh,680px)] max-w-6xl flex-col justify-end px-4 pt-24 pb-14 text-white md:pb-20', centered && 'items-center text-center')}>
+              {heroInfo(true)}
+            </div>
+          </header>
+          <div className="relative z-10 px-4 pt-6 md:-mt-10 md:pt-0">
+            <div className="mx-auto max-w-6xl">{quick}</div>
+          </div>
+        </div>
       );
     }
     if (theme.hero === 'split') {
       return (
-        <header key="hero" className="relative overflow-hidden px-4 py-14 sm:py-20">
-          <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full opacity-25 blur-3xl" style={{ background: c.primary }} />
-          <div className="pointer-events-none absolute -bottom-40 -left-24 h-80 w-80 rounded-full opacity-20 blur-3xl" style={{ background: c.accent }} />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[1.1fr_1fr]">
-            <div>{heroInfo(false)}</div>
-            {cover && <img src={cover.medium} alt="" className="tpl-r aspect-[4/3] w-full object-cover shadow-2xl" />}
+        <div key="hero">
+          <header className="overflow-x-clip px-4 pt-14 pb-10 sm:pt-20 sm:pb-14">
+            <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[1.1fr_1fr]">
+              <div>{heroInfo(false)}</div>
+              {cover && (
+                <div className="tpl-offset-plate mr-4 mb-4">
+                  <img src={cover.medium} alt="" className="tpl-r aspect-[4/3] w-full object-cover" />
+                </div>
+              )}
+            </div>
+          </header>
+          <div className="px-4">
+            <div className="mx-auto max-w-6xl">{quick}</div>
           </div>
-        </header>
+        </div>
       );
     }
     if (theme.hero === 'centered') {
@@ -161,70 +386,203 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
         <header
           key="hero"
           className="px-4 py-20 text-center sm:py-28"
-          style={cover ? { backgroundImage: `linear-gradient(color-mix(in srgb, ${c.background} 84%, transparent), ${c.background}), url(${cover.large ?? cover.medium})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
+          style={cover ? { backgroundImage: `linear-gradient(color-mix(in srgb, var(--tpl-bg) 84%, transparent), var(--tpl-bg)), url(${cover.large ?? cover.medium})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
         >
           <div className="mx-auto max-w-4xl">{heroInfo(false)}</div>
+          <div className="mx-auto mt-12 max-w-5xl">{quick}</div>
         </header>
       );
     }
     return (
-      <header key="hero" className="px-4 pb-8 pt-14 sm:pt-20">
-        <div className="mx-auto max-w-6xl">{heroInfo(false)}</div>
+      <header key="hero" className="px-4 pt-14 pb-8 sm:pt-20">
+        <div className="mx-auto grid max-w-6xl items-end gap-10 md:grid-cols-[1fr_18rem]">
+          <div>{heroInfo(false)}</div>
+          <QuickBlock data={data} now={now} hasMap={hasMap} vertical />
+        </div>
       </header>
     );
   };
 
-  const sections: Record<string, () => ReactNode> = {
-    hero,
-    about: () =>
-      data.content.about ? (
-        <Section key="about" id="about" title={t('about')}>
-          <p className={`max-w-3xl whitespace-pre-line text-lg leading-relaxed ${centered ? 'mx-auto text-center' : ''}`}>{data.content.about}</p>
-        </Section>
+  /* — Справочные блоки: часы, контакты, карта, соцсети. Внутри полосы «Как нас найти» — колонки с прежними id. — */
+  const refTitle = (title: string, inBand: boolean) =>
+    inBand ? <h3 className="tpl-heading mb-4 text-xl">{title}</h3> : null;
+
+  const refBody: Record<string, (inBand: boolean) => ReactNode> = {
+    schedule: (inBand) => (
+      <>
+        {refTitle(t('schedule'), inBand)}
+        <ul className={cx('tpl-card max-w-lg p-1.5 text-sm', centerTitles && !inBand && 'mx-auto')}>
+          {data.schedule.map((d) => {
+            const today = d.weekday === todayWd;
+            return (
+              <li key={d.weekday} className={cx('flex items-center justify-between gap-4 px-3 py-2.5', today && 'tpl-soft tpl-r-sm font-semibold')}>
+                <span className="flex items-center gap-2">
+                  {weekdayName(d.weekday, lang)}
+                  {today && <span className="tpl-label">{t('today')}</span>}
+                </span>
+                <span className={cx('tabular-nums', !d.intervals.length && 'tpl-muted')}>{d.intervals.length ? d.intervals.map((i) => `${i.start}–${i.end}`).join(', ') : t('dayOff')}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    ),
+    contacts: (inBand) => (
+      <>
+        {refTitle(t('contacts'), inBand)}
+        <div className={cx('flex flex-col gap-3 text-base', centerTitles && !inBand && 'items-center')}>
+          {data.branch.address && (
+            <p className="flex items-start gap-2.5">
+              <MapPin className="tpl-primary mt-0.5 size-5 shrink-0" strokeWidth={1.75} aria-hidden />
+              {data.branch.address}
+            </p>
+          )}
+          {data.branch.phone && (
+            <a className="flex items-center gap-2.5 font-semibold" href={`tel:${data.branch.phone}`}>
+              <Phone className="tpl-primary size-5 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span className="tpl-link whitespace-nowrap">{formatPhone(data.branch.phone)}</span>
+            </a>
+          )}
+        </div>
+      </>
+    ),
+    map: (inBand) =>
+      data.branch.map ? (
+        <>
+          {refTitle(t('map'), inBand)}
+          <MapBlock map={data.branch.map} label={t('openIn2gis')} routeLabel={t('route2gis')} title={data.branch.name} address={data.branch.address} />
+        </>
       ) : null,
-    gallery: () =>
+    socials: (inBand) =>
+      data.content.socials.length ? (
+        <>
+          {refTitle(t('socials'), inBand)}
+          <ul className={cx('flex flex-wrap gap-2', centerTitles && !inBand && 'justify-center')}>
+            {data.content.socials.map((s) => (
+              <li key={s.url}>
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="tpl-btn-outline tpl-pill inline-flex min-h-11 items-center gap-2 px-4 text-sm font-medium transition-[background-color,border-color] duration-(--dur-1)"
+                >
+                  <span className={DARK_BRANDS.has(s.platform) ? 'tpl-brand-dark' : ''}>
+                    <SocialIcon platform={s.platform} />
+                  </span>
+                  {s.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null,
+  };
+  const refTitles: Record<string, Key> = { schedule: 'schedule', contacts: 'contacts', map: 'map', socials: 'socials' };
+
+  const sections: Record<string, (num?: string, density?: Density) => ReactNode> = {
+    hero,
+    about: (num, density = 'air') => {
+      if (!data.content.about) return null;
+      // В макетах с засечками первая фраза — курсивом шрифта темы.
+      const m = theme.font === 'serif' ? /^(.+?[.!?…])(\s+[\s\S]*)?$/.exec(data.content.about) : null;
+      return (
+        <Section key="about" id="about" title={t('about')} density={density} num={num} center={centerTitles}>
+          <p className={cx('max-w-3xl text-lg leading-relaxed whitespace-pre-line sm:text-xl', centerTitles && 'mx-auto text-center')}>
+            {m ? (
+              <>
+                <em className="tpl-heading font-normal">{m[1]}</em>
+                {m[2]}
+              </>
+            ) : (
+              data.content.about
+            )}
+          </p>
+        </Section>
+      );
+    },
+    gallery: (num) =>
       data.content.gallery.length ? (
-        <Section key="gallery" id="gallery" title={t('gallery')}>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Section key="gallery" id="gallery" title={t('gallery')} num={num} center={centerTitles}>
+          <div className="tpl-gallery grid grid-cols-2 gap-3 sm:grid-cols-3">
             {data.content.gallery.map((g, i) => (
-              <img key={i} src={g.medium} alt="" loading="lazy" className={`tpl-r w-full object-cover ${i === 0 && data.content.gallery.length % 2 === 1 ? 'col-span-2 aspect-[2/1] sm:col-span-1 sm:aspect-square' : 'aspect-square'}`} />
+              <img key={i} src={g.medium} alt="" loading="lazy" className={cx('tpl-r w-full object-cover', i === 0 && data.content.gallery.length % 2 === 1 ? 'col-span-2 aspect-[2/1] sm:col-span-1 sm:aspect-square' : 'aspect-square')} />
             ))}
           </div>
         </Section>
       ) : null,
-    services: () => (
-      <Section key="services" id="services" title={t('services')} soft>
-        {byCategory.map(([cat, list]) => (
-          <div key={cat} className="mb-8 last:mb-0">
-            {cat && <h3 className="tpl-primary mb-3 text-sm font-semibold uppercase tracking-wider">{cat}</h3>}
-            <ul className={theme.cards === 'flat' ? '' : 'grid gap-3 md:grid-cols-2'}>
-              {list.map((s) => (
-                <li key={s.id} className={`tpl-card flex items-start gap-4 ${theme.cards === 'flat' ? 'py-4' : 'p-4 sm:p-5'}`}>
-                  {s.photo && theme.cards !== 'flat' && <img src={s.photo.thumb} alt="" loading="lazy" className="tpl-r-sm h-16 w-16 flex-none object-cover" />}
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold">{s.name}</div>
-                    {s.description && <p className="tpl-muted mt-1 text-sm">{s.description}</p>}
-                    <p className="tpl-muted mt-1.5 flex items-center gap-1 text-xs"><Clock className="h-3.5 w-3.5" aria-hidden />{minutesLabel(s.durationMinutes, lang)}</p>
-                  </div>
-                  <div className="flex flex-none flex-col items-end gap-2">
-                    <div className="whitespace-nowrap text-lg font-bold">{money(s.price)}</div>
-                    {bookingOpen && s.onlineBooking && (
-                      <Link href={preview ? '#' : `${bookHref}?service=${s.id}`} onClick={onBookClick} className="tpl-chip tpl-pill whitespace-nowrap px-3 py-1 text-xs font-semibold" data-testid="book-service">
-                        {t('bookThis')}
-                      </Link>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-        {pos === 'after_services' && <div className="mt-8 text-center"><BookButton big /></div>}
-      </Section>
-    ),
-    resources: () =>
+    services: (num) => {
+      const rows = theme.cards === 'flat' || theme.cards === 'outline';
+      const bookable = data.services.length;
+      const chip = (s: (typeof data.services)[number]) =>
+        bookingOpen && s.onlineBooking ? (
+          <Link
+            href={preview ? '#' : `${bookHref}?service=${s.id}`}
+            onClick={onBookClick}
+            className="tpl-chip tpl-pill inline-flex min-h-11 shrink-0 items-center px-4 text-xs font-semibold whitespace-nowrap sm:min-h-9"
+            data-testid="book-service"
+          >
+            {t('bookThis')}
+          </Link>
+        ) : null;
+      return (
+        <Section key="services" id="services" title={t('services')} soft count={`${bookable} ${plural(bookable, t('svcForms'), lang)}`} num={num} center={centerTitles}>
+          {byCategory.map(([cat, list]) => (
+            <div key={cat} className="mb-10 last:mb-0">
+              {cat && (
+                <div className="mb-3 flex items-center gap-3">
+                  <h3 className="tpl-label tpl-label-primary shrink-0">{cat}</h3>
+                  <span className="tpl-border h-0 flex-1 border-t" aria-hidden />
+                </div>
+              )}
+              {rows ? (
+                <ul className={cx(theme.cards === 'outline' && 'tpl-card px-5 sm:px-6')}>
+                  {list.map((s) => (
+                    <li key={s.id} className="tpl-border flex gap-4 border-b py-4 last:border-b-0">
+                      {s.photo && theme.cards !== 'flat' && <img src={s.photo.thumb} alt="" loading="lazy" className="tpl-r-sm size-14 flex-none object-cover" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-2">
+                          <span className="min-w-0 font-semibold">{s.name}</span>
+                          <span className="tpl-leader" aria-hidden />
+                          <span className="tpl-price tpl-price-tag shrink-0 text-lg">{money(s.price)}</span>
+                        </div>
+                        <div className="mt-1 flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="tpl-label">{minutesLabel(s.durationMinutes, lang)}</p>
+                            {s.description && <p className="tpl-muted mt-1 text-sm">{s.description}</p>}
+                          </div>
+                          {chip(s)}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <ul className="grid gap-3 md:grid-cols-2">
+                  {list.map((s) => (
+                    <li key={s.id} className="tpl-card flex items-start gap-4 p-5">
+                      {s.photo && <img src={s.photo.thumb} alt="" loading="lazy" className="tpl-r-sm size-16 flex-none object-cover" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold">{s.name}</div>
+                        <p className="tpl-label mt-1">{minutesLabel(s.durationMinutes, lang)}</p>
+                        {s.description && <p className="tpl-muted mt-1.5 text-sm">{s.description}</p>}
+                      </div>
+                      <div className="flex flex-none flex-col items-end gap-2">
+                        <div className="tpl-price tpl-price-tag text-lg">{money(s.price)}</div>
+                        {chip(s)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+          {pos === 'after_services' && <div className="mt-10 text-center">{bookButton('big')}</div>}
+        </Section>
+      );
+    },
+    resources: (num) =>
       data.resources?.length ? (
-        <Section key="resources" id="resources" title={t('resourcesTitle')}>
+        <Section key="resources" id="resources" title={t('resourcesTitle')} num={num} center={centerTitles}>
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="public-resources">
             {resourceGroups.map(({ r, count, name }) => {
               const tariffs = data.services.filter((s) => r.serviceIds.includes(s.id));
@@ -232,18 +590,19 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
                 <li key={r.id} className="tpl-card overflow-hidden">
                   {r.photo && <img src={r.photo.medium} alt="" loading="lazy" className="aspect-[3/2] w-full object-cover" />}
                   <div className="p-5">
-                    <div className="tpl-muted text-xs uppercase tracking-wide">
+                    <div className="tpl-label">
                       {t(`rt_${r.type}` as Key)}
                       {count > 1 && ` · ${count} ${t('placesCount')}`}
                     </div>
-                    <div className="tpl-heading mt-1 text-xl">{name}</div>
-                    {r.description && <p className="tpl-muted mt-2 whitespace-pre-line text-sm">{r.description}</p>}
+                    <div className="tpl-heading mt-1.5 text-xl">{name}</div>
+                    {r.description && <p className="tpl-muted mt-2 text-sm whitespace-pre-line">{r.description}</p>}
                     {tariffs.length > 0 && (
-                      <ul className="mt-4 space-y-1.5 border-t tpl-border pt-3 text-sm">
+                      <ul className="tpl-border mt-4 space-y-2 border-t pt-3 text-sm">
                         {tariffs.map((s) => (
-                          <li key={s.id} className="flex justify-between gap-3">
-                            <span>{s.name}</span>
-                            <b className="whitespace-nowrap">{money(s.price)}</b>
+                          <li key={s.id} className="flex items-baseline gap-2">
+                            <span className="min-w-0">{s.name}</span>
+                            <span className="tpl-leader" aria-hidden />
+                            <b className="tpl-price shrink-0">{money(s.price)}</b>
                           </li>
                         ))}
                       </ul>
@@ -255,24 +614,32 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
           </ul>
         </Section>
       ) : null,
-    specialists: () =>
+    specialists: (num) =>
       data.specialists.length ? (
-        <Section key="specialists" id="specialists" title={t('specialists')}>
+        <Section
+          key="specialists"
+          id="specialists"
+          title={t('specialists')}
+          count={`${data.specialists.length} ${plural(data.specialists.length, t('masterForms'), lang)}`}
+          num={num}
+          center={centerTitles}
+        >
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {data.specialists.map((s) => (
               <li key={s.id} className="tpl-card flex flex-col items-center p-5 text-center">
-                {s.photo ? (
-                  <img src={s.photo.medium} alt="" loading="lazy" className="mx-auto mb-3 h-24 w-24 rounded-full object-cover shadow-md" />
-                ) : (
-                  <div className="mx-auto mb-3 flex h-24 w-24 items-center justify-center rounded-full text-3xl font-bold text-white shadow-md" style={{ background: `linear-gradient(135deg, ${c.primary}, ${c.accent})` }}>
-                    {s.name.slice(0, 1)}
-                  </div>
-                )}
+                <span className="tpl-avatar tpl-avatar-tall mb-3 size-24 overflow-hidden text-3xl">
+                  {s.photo ? <img src={s.photo.medium} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="tpl-heading">{s.name.slice(0, 1)}</span>}
+                </span>
                 <div className="font-semibold">{s.name}</div>
                 {s.specialization && <div className="tpl-muted text-sm">{s.specialization}</div>}
                 {s.description && <p className="tpl-muted mt-2 line-clamp-3 text-xs">{s.description}</p>}
                 {data.availability.bookingEnabled && (
-                  <Link href={preview ? '#' : `${bookHref}?specialist=${s.id}`} onClick={onBookClick} className="tpl-chip tpl-pill mt-3 inline-block whitespace-nowrap px-3 py-1 text-xs font-semibold" data-testid="book-specialist">
+                  <Link
+                    href={preview ? '#' : `${bookHref}?specialist=${s.id}`}
+                    onClick={onBookClick}
+                    className="tpl-chip tpl-pill mt-3 inline-flex min-h-11 items-center px-4 text-xs font-semibold whitespace-nowrap sm:min-h-9"
+                    data-testid="book-specialist"
+                  >
                     {t('bookThis')}
                   </Link>
                 )}
@@ -281,161 +648,213 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
           </ul>
         </Section>
       ) : null,
-    promotions: () =>
+    promotions: (num) =>
       data.promotions.length ? (
-        <Section key="promotions" id="promotions" title={t('promotions')} soft>
+        <Section key="promotions" id="promotions" title={t('promotions')} num={num} center={centerTitles}>
           <ul className="grid gap-4 sm:grid-cols-2">
             {data.promotions.map((p) => (
-              <li key={p.id} className="tpl-card relative overflow-hidden p-5 pl-7">
-                <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: c.accent }} />
-                <div className="tpl-accent text-3xl font-black">−{p.discountType === 'percent' ? `${p.discountValue}%` : money(p.discountValue)}</div>
-                <div className="mt-1 font-semibold">{p.name}</div>
-                {p.description && <p className="tpl-muted text-sm">{p.description}</p>}
+              <li key={p.id} className="tpl-card tpl-accent-bar p-5 sm:p-6">
+                <div className="tpl-heading tpl-accent text-4xl">−{p.discountType === 'percent' ? `${p.discountValue}%` : money(p.discountValue)}</div>
+                <div className="mt-2 font-semibold">{p.name}</div>
+                {p.description && <p className="tpl-muted mt-1 text-sm">{p.description}</p>}
                 {p.code && (
-                  <p className="mt-3 text-sm">
-                    {t('promoCode')}: <code className="tpl-chip tpl-pill px-2.5 py-1 font-mono font-semibold">{p.code}</code>
+                  <p className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                    <span className="tpl-label">{t('promoCode')}</span>
+                    <code className="tpl-dashed tpl-r-sm px-2.5 py-1 font-mono font-semibold tracking-wider">{p.code}</code>
                   </p>
                 )}
-                {p.endsAt && <p className="tpl-muted mt-2 text-xs">{t('until')} {shortDate(p.endsAt, lang)}</p>}
+                {p.endsAt && <p className="tpl-label mt-3">{t('until')} {shortDate(p.endsAt, lang)}</p>}
               </li>
             ))}
           </ul>
         </Section>
       ) : null,
-    reviews: () => (
-      <Section key="reviews" id="reviews" title={t('reviews')}>
+    reviews: (num, density = 'air') => (
+      <Section key="reviews" id="reviews" title={t('reviews')} density={density} num={num} center={centerTitles}>
         {data.reviews.average !== null && (
-          <div className={`mb-6 flex items-center gap-3 ${centered ? 'justify-center' : ''}`}>
-            <span className="tpl-heading text-5xl">{data.reviews.average}</span>
-            <div className="text-xl">
-              <Stars value={data.reviews.average} />
-              <div className="tpl-muted text-sm">{data.reviews.count} {t('reviews').toLowerCase()}</div>
+          <div className={cx('mb-8 flex items-center gap-4', centerTitles && 'justify-center')}>
+            <span className="tpl-heading text-6xl leading-none tabular-nums">{data.reviews.average}</span>
+            <div>
+              <Stars value={data.reviews.average} size={18} />
+              <div className="tpl-label mt-1">{data.reviews.count} {t('reviews').toLowerCase()}</div>
             </div>
           </div>
         )}
         {data.reviews.items.length === 0 ? (
-          <p className={`tpl-muted ${centered ? 'text-center' : ''}`}>{t('noReviews')}</p>
+          <p className={cx('tpl-muted text-lg', centerTitles && 'text-center')}>{t('noReviews')}</p>
         ) : (
           <ul className="grid gap-4 md:grid-cols-2">
             {data.reviews.items.map((r) => (
-              <li key={r.id} className="tpl-card p-5">
+              <li key={r.id} className="tpl-card p-5 sm:p-6">
                 <Stars value={r.rating} />
-                {r.text && <p className="mt-2">{r.text}</p>}
-                <p className="tpl-muted mt-3 text-xs">{r.authorName} · {shortDate(r.createdAt, lang)}</p>
-                {r.reply && <p className="tpl-muted mt-3 border-l-2 tpl-border pl-3 text-sm">{r.reply}</p>}
+                {r.text && <p className="mt-3 text-base">{r.text}</p>}
+                <p className="tpl-label mt-4">{r.authorName} · {shortDate(r.createdAt, lang)}</p>
+                {r.reply && <p className="tpl-muted tpl-border mt-3 border-l-2 pl-3 text-sm">{r.reply}</p>}
               </li>
             ))}
           </ul>
         )}
       </Section>
     ),
-    schedule: () => (
-      <Section key="schedule" id="schedule" title={t('schedule')} soft>
-        <ul className={`tpl-card max-w-lg divide-y tpl-border p-2 text-sm ${centered ? 'mx-auto' : ''}`}>
-          {data.schedule.map((d) => (
-            <li key={d.weekday} className={`flex justify-between gap-4 px-3 py-2.5 ${d.weekday === todayWd ? 'tpl-chip tpl-r-sm font-semibold' : ''}`}>
-              <span>{weekdayName(d.weekday, lang)}</span>
-              <span>{d.intervals.length ? d.intervals.map((i) => `${i.start}–${i.end}`).join(', ') : t('dayOff')}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-    ),
-    contacts: () => (
-      <Section key="contacts" id="contacts" title={t('contacts')}>
-        <div className={`flex flex-wrap gap-3 ${centered ? 'justify-center' : ''}`}>
-          {data.branch.address && <span className="tpl-card inline-flex items-center gap-2 px-5 py-3"><MapPin className="tpl-primary h-4 w-4" aria-hidden />{data.branch.address}</span>}
-          {data.branch.phone && (
-            <a className="tpl-card inline-flex items-center gap-2 px-5 py-3 font-semibold hover:opacity-80" href={`tel:${data.branch.phone}`}>
-              <Phone className="tpl-primary h-4 w-4" aria-hidden />{formatPhone(data.branch.phone)}
-            </a>
-          )}
-        </div>
-      </Section>
-    ),
-    map: () =>
-      data.branch.map ? (
-        <Section key="map" id="map" title={t('map')}>
-          <MapBlock map={data.branch.map} label={t('openIn2gis')} routeLabel={t('route2gis')} title={data.branch.name} />
-        </Section>
-      ) : null,
-    socials: () =>
-      data.content.socials.length ? (
-        <Section key="socials" id="socials" title={t('socials')}>
-          <ul className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
-            {data.content.socials.map((s) => (
-              <li key={s.url}>
-                <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="tpl-card tpl-pill inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium hover:opacity-80">
-                  <span className={DARK_BRANDS.has(s.platform) ? 'tpl-brand-dark' : ''}>
-                    <SocialIcon platform={s.platform} />
-                  </span>
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null,
   };
 
+  // Блоки страницы по sectionOrder: справочные секции, идущие подряд, собираются в полосу «Как нас найти».
+  const presence: Record<string, boolean> = {
+    hero: true,
+    about: !!data.content.about,
+    gallery: data.content.gallery.length > 0,
+    services: true,
+    resources: !!data.resources?.length,
+    specialists: data.specialists.length > 0,
+    promotions: data.promotions.length > 0,
+    reviews: true,
+    schedule: true,
+    contacts: true,
+    map: !!data.branch.map,
+    socials: data.content.socials.length > 0,
+  };
+  const present = (s: string) => presence[s] ?? false;
+  type Block = { kind: 'one'; id: string } | { kind: 'band'; ids: string[] };
+  const blocks: Block[] = [];
+  for (const s of order) {
+    if (!present(s)) continue;
+    const last = blocks[blocks.length - 1];
+    if (REF_SECTIONS.has(s) && last?.kind === 'band') last.ids.push(s);
+    else if (REF_SECTIONS.has(s)) blocks.push({ kind: 'band', ids: [s] });
+    else blocks.push({ kind: 'one', id: s });
+  }
+  let n = 0;
+  const numFor = () => (layout === 'minimal' ? String(++n).padStart(2, '0') : undefined);
+
+  // Две «воздушные» секции подряд не ставим: вторая становится основной (порядок секций не меняется).
+  const AIR = new Set(['about', 'reviews']);
+  const renderBlock = (b: Block, i: number): ReactNode => {
+    if (b.kind === 'one') {
+      if (b.id === 'hero') return hero();
+      const prev = blocks[i - 1];
+      const density: Density = AIR.has(b.id) && !(prev?.kind === 'one' && AIR.has(prev.id)) ? 'air' : 'main';
+      return sections[b.id]?.(numFor(), density);
+    }
+    if (b.ids.length === 1) {
+      const id = b.ids[0]!;
+      return (
+        <Section key={id} id={id} title={t(refTitles[id]!)} density="ref" num={numFor()} center={centerTitles}>
+          {refBody[id]!(false)}
+        </Section>
+      );
+    }
+    // Полоса «Как нас найти»: слева часы, контакты, соцсети; справа карта.
+    const withMap = b.ids.includes('map');
+    const left = b.ids.filter((id) => id !== 'map');
+    const num = numFor();
+    return (
+      <section key={`band-${b.ids.join('-')}`} className="tpl-soft px-4 py-10 sm:py-14">
+        <div className={cx('mx-auto max-w-6xl', centerTitles && 'tpl-titles-center')}>
+          <div className={cx('mb-8', centerTitles && 'text-center')}>
+            {num && <p className="tpl-label mb-2">{num}</p>}
+            <h2 className="tpl-heading tpl-section-title text-2xl sm:text-3xl">{t('findUs')}</h2>
+          </div>
+          <div className={cx('grid gap-10', withMap ? 'md:grid-cols-[1fr_1.4fr]' : 'md:grid-cols-2')}>
+            <div className="min-w-0 space-y-10">
+              {left.map((id) => (
+                <div key={id} id={id} className="scroll-mt-16">
+                  {refBody[id]!(true)}
+                </div>
+              ))}
+            </div>
+            {withMap && (
+              <div id="map" className="min-w-0 scroll-mt-16">
+                {refBody.map!(true)}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  };
+
+  const floating = bookingOpen && (pos === 'floating' || pos === 'bottom');
+
   return (
-    <div className={`${className} min-h-screen ${device === 'mobile' ? 'mx-auto max-w-[390px] border-x' : ''}`} style={style} lang={lang}>
-      <div className="sticky top-0 z-30 border-b tpl-border backdrop-blur" style={{ background: `color-mix(in srgb, ${c.surface} 88%, transparent)` }}>
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
+    <div className={cx(className, preview && 'tpl-static', 'min-h-screen', device === 'mobile' && 'mx-auto max-w-[390px] border-x tpl-border')} style={style} lang={lang}>
+      <div className="tpl-header sticky top-0 z-30">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
           <a href="#top" className="flex min-w-0 items-center gap-2">
-            {data.content.logo && <img src={data.content.logo.thumb} alt="" className="tpl-r-sm h-8 w-8 flex-none object-cover" />}
+            {data.content.logo && <img src={data.content.logo.thumb} alt="" className="tpl-r-sm size-8 flex-none object-cover" />}
             <span className="tpl-heading truncate text-sm sm:text-base">{data.branch.name}</span>
           </a>
-          <nav className="hidden items-center gap-5 text-sm md:flex" aria-label="sections">
+          <nav className="hidden items-center gap-6 text-sm md:flex" aria-label="sections">
             {nav.map(([id, label]) => (
-              <a key={id} href={`#${id}`} className="tpl-muted hover:opacity-100">{t(label)}</a>
+              <a key={id} href={`#${id}`} className="tpl-navlink">
+                {t(label)}
+              </a>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
-            <nav aria-label="language" className="flex gap-1 text-xs">
+          <div className="flex shrink-0 items-center gap-2">
+            <nav aria-label="language" className="tpl-border tpl-pill flex border p-0.5">
               {data.availableLocales.map((l) => (
-                <Link key={l} href={preview ? '#' : `/${l}/b/${data.slug}`} className={`tpl-pill px-2 py-0.5 uppercase ${l === lang ? 'tpl-btn' : 'tpl-muted'}`}>{l}</Link>
+                <Link
+                  key={l}
+                  href={preview ? '#' : `/${l}/b/${data.slug}`}
+                  aria-current={l === lang ? 'true' : undefined}
+                  className={cx('tpl-label tpl-pill inline-flex h-8 min-w-9 items-center justify-center px-2', l === lang && 'tpl-btn')}
+                >
+                  {l}
+                </Link>
               ))}
             </nav>
-            {pos === 'header' && <BookButton />}
+            {pos === 'header' && bookButton('small')}
           </div>
         </div>
       </div>
       <span id="top" />
 
-      {preview && <div className="bg-amber-200 px-4 py-1 text-center text-xs text-amber-900">Предпросмотр черновика — посетители видят опубликованную версию</div>}
+      {preview && <div className="bg-saffron-tint px-4 py-1.5 text-center text-xs text-ink">Предпросмотр черновика — посетители видят опубликованную версию</div>}
       {canEdit?.canEdit && (
-        <div className="fixed left-3 top-16 z-40">
-          <Link href={`/dashboard/${canEdit.organizationId}/branches/${canEdit.branchId}/page-editor`} className="rounded-full bg-slate-900 px-3 py-1.5 text-xs text-white shadow-lg">✏️ {t('editPage')}</Link>
+        <div className="fixed top-16 left-3 z-40">
+          <Link
+            href={`/dashboard/${canEdit.organizationId}/branches/${canEdit.branchId}/page-editor`}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-medium text-evening-text shadow-lg transition-colors duration-(--dur-1) hover:bg-evening-3"
+          >
+            <PenLine className="size-3.5" strokeWidth={1.75} aria-hidden />
+            {t('editPage')}
+          </Link>
         </div>
       )}
       {(data.autoTranslated || data.missingTranslation) && (
-        <div className="bg-sky-100 px-4 py-2 text-center text-xs text-sky-900" role="note">
+        <div className="tpl-soft px-4 py-2 text-center text-xs" role="note">
           {data.autoTranslated ? t('autoTranslated') : t('missingTranslation')}
         </div>
       )}
       {data.availability.mode === 'closed_notice' && (
         <div className="px-4 pt-6">
-          <div className="tpl-card mx-auto max-w-5xl p-5 text-center" data-testid="closed-notice">
+          <div className="tpl-card tpl-accent-bar mx-auto max-w-5xl p-5 text-center sm:p-6" data-testid="closed-notice">
             <h2 className="tpl-heading text-xl">{t('closedTitle')}</h2>
             <p className="tpl-muted mt-2">{data.content.closedMessage ?? t('closedText')}</p>
-            {data.branch.phone && <a className="tpl-primary mt-2 inline-block font-semibold" href={`tel:${data.branch.phone}`}>{formatPhone(data.branch.phone)}</a>}
+            {data.branch.phone && <a className="tpl-link mt-2 inline-block font-semibold" href={`tel:${data.branch.phone}`}>{formatPhone(data.branch.phone)}</a>}
           </div>
         </div>
       )}
 
-      <main>{order.map((s) => sections[s]?.())}</main>
+      <main className={cx(floating && 'pb-24')}>{blocks.map(renderBlock)}</main>
 
-      <footer className="tpl-muted border-t tpl-border px-4 pb-28 pt-8 text-center text-xs">
+      <footer className="tpl-muted tpl-border border-t px-4 pt-8 pb-10 text-center text-xs">
         <div className="font-medium">{data.branch.organizationName}</div>
-        <Link href="/" className="mt-1 inline-block opacity-70 hover:opacity-100">{t('poweredBy')}</Link>
+        <Link href="/" className="mt-2 inline-flex items-center gap-1.5 opacity-80 transition-opacity duration-(--dur-1) hover:opacity-100">
+          <BrandMark size={16} tone="mono" />
+          {t('poweredBy')}
+        </Link>
       </footer>
 
-      {bookingOpen && (pos === 'floating' || pos === 'bottom') && (
-        <div className={pos === 'floating' ? 'fixed bottom-5 right-5 z-40' : 'fixed inset-x-0 bottom-0 z-40 border-t tpl-border p-3'} style={pos === 'bottom' ? { background: c.surface } : undefined}>
-          <div className={pos === 'bottom' ? 'mx-auto flex max-w-5xl justify-center' : ''}>
-            <BookButton big={pos === 'bottom'} />
-          </div>
+      {floating && (
+        <div
+          className={cx(
+            'tpl-float-bar fixed inset-x-0 bottom-0 z-40 transition-[opacity,transform,visibility] duration-(--dur-3) ease-out',
+            pos === 'floating' && 'is-floating md:inset-x-auto md:right-6 md:bottom-6',
+            pos === 'floating' && !showFloat && 'pointer-events-none invisible translate-y-4 opacity-0',
+          )}
+        >
+          <div className={cx(pos === 'bottom' && 'mx-auto flex max-w-5xl justify-center')}>{bookButton('bar')}</div>
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, CalendarX, ChevronLeft, ChevronRight, Minus, Plus, Users } from 'lucide-react';
 import type { PublicPageData, SlotsResponse } from '@/lib/types';
 import { api, errorMessage } from '@/lib/api';
 import { pt, type PublicKey } from '@/lib/i18n-public';
@@ -21,6 +22,76 @@ export interface Quote {
 }
 
 const DAYS = 14;
+
+const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
+
+/**
+ * Края горизонтальной ленты: есть ли что прокручивать влево/вправо (для маски затухания и стрелок).
+ * contentKey — меняется, когда меняется содержимое ленты.
+ */
+function useScrollEdges(el: HTMLElement | null, contentKey: string) {
+  const [edges, setEdges] = useState({ l: false, r: false });
+  useEffect(() => {
+    if (!el) return;
+    const update = () => {
+      const l = el.scrollLeft > 4;
+      const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setEdges((p) => (p.l === l && p.r === r ? p : { l, r }));
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+    };
+  }, [el, contentKey]);
+  return edges;
+}
+
+const fadeClass = (e: { l: boolean; r: boolean }) => (e.l && e.r ? 'tpl-fade-x' : e.r ? 'tpl-fade-r' : e.l ? 'tpl-fade-l' : '');
+
+/** Лента с затуханием краёв и (на десктопе) стрелками прокрутки поверх краёв. */
+function Ribbon({ children, contentKey, label, prevLabel, nextLabel, hint, testId, role, className }: {
+  children: ReactNode;
+  contentKey: string;
+  label?: string;
+  prevLabel: string;
+  nextLabel: string;
+  /** Подсказка-шеврон справа, пока есть что прокручивать (без кнопок). */
+  hint?: boolean;
+  testId?: string;
+  role?: string;
+  className?: string;
+}) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const edges = useScrollEdges(el, contentKey);
+  const scroll = (dir: 1 | -1) => el?.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' });
+  const arrow = 'tpl-surface tpl-border absolute top-1/2 z-10 hidden size-10 -translate-y-1/2 place-items-center rounded-full border md:grid';
+  return (
+    <div className="relative">
+      <div ref={setEl} className={cx('-mx-1 flex gap-2 overflow-x-auto px-1', fadeClass(edges), className)} data-testid={testId} role={role} aria-label={label}>
+        {children}
+      </div>
+      {!hint && edges.l && (
+        <button type="button" onClick={() => scroll(-1)} aria-label={prevLabel} className={cx(arrow, '-left-3')} style={{ boxShadow: '0 4px 14px -6px var(--tpl-shadow)' }}>
+          <ChevronLeft className="size-5" strokeWidth={1.75} aria-hidden />
+        </button>
+      )}
+      {!hint && edges.r && (
+        <button type="button" onClick={() => scroll(1)} aria-label={nextLabel} className={cx(arrow, '-right-3')} style={{ boxShadow: '0 4px 14px -6px var(--tpl-shadow)' }}>
+          <ChevronRight className="size-5" strokeWidth={1.75} aria-hidden />
+        </button>
+      )}
+      {hint && edges.r && (
+        <span className="tpl-muted pointer-events-none absolute top-1/2 right-0 -translate-y-1/2" aria-hidden>
+          <ChevronRight className="size-5" strokeWidth={1.75} />
+        </span>
+      )}
+    </div>
+  );
+}
 
 /**
  * Запись на одной странице: услуги, специалист, дата и время видны сразу и влияют друг на друга.
@@ -167,47 +238,61 @@ export function BookingSelect({
 
   const assigned = slot ? [...new Set(slot.items.map((i) => i.specialistName).filter(Boolean))].join(', ') : null;
 
+  // Слоты по времени суток (порядок не меняется: они уже отсортированы); подзаголовки — если слотов больше 8
+  const slotGroups = (list: Slot[]): Array<{ key: string; label: string | null; list: Slot[] }> => {
+    if (list.length <= 8) return [{ key: 'all', label: null, list }];
+    const hour = (s: Slot) => Number(timeOnly(s.startAt, tz).slice(0, 2));
+    return [
+      { key: 'morning', label: t('morning'), list: list.filter((s) => hour(s) < 12) },
+      { key: 'afternoon', label: t('afternoon'), list: list.filter((s) => hour(s) >= 12 && hour(s) < 17) },
+      { key: 'evening', label: t('evening'), list: list.filter((s) => hour(s) >= 17) },
+    ].filter((g) => g.list.length);
+  };
+
+  const notChosen = <span className="tpl-muted font-normal italic">{t('notChosen')}</span>;
+  const discount = quote && quote.saleDiscountTotal + quote.promoDiscountTotal > 0;
+
   const continueBtn = (
-    <button disabled={!slot} onClick={onContinue} className="tpl-btn tpl-r w-full py-3 font-semibold disabled:opacity-40" data-testid="next">
+    <button disabled={!slot} onClick={onContinue} className="tpl-btn tpl-r h-12 min-w-28 px-5 font-semibold lg:w-full" data-testid="next">
       {t('next')}
     </button>
   );
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-      <div className="min-w-0 space-y-8">
-        <h1 className="tpl-heading text-2xl font-bold">{t('bookTitle')}</h1>
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="min-w-0 space-y-10">
+        <h1 className="tpl-heading text-3xl">{t('bookTitle')}</h1>
 
         {/* 1. Услуги */}
         <section aria-labelledby="sec-services">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="sec-services" className="text-lg font-semibold">{t('secServices')}</h2>
             {chosen && (
-              <button type="button" onClick={() => setShowAll(!showAll)} className="tpl-primary text-sm underline">
+              <button type="button" onClick={() => setShowAll(!showAll)} className="tpl-link min-h-11 text-sm sm:min-h-0">
                 {showAll ? `${t('onlySpecialistServices')}: ${chosen.name}` : `${t('showAllServices')}${hiddenCount ? ` (+${hiddenCount})` : ''}`}
               </button>
             )}
           </div>
-          <div className="space-y-4">
+          <div className="space-y-5">
             {[...byCategory.values()].map((g) => (
               <div key={g.name ?? '_'}>
-                {g.name && byCategory.size > 1 && <h3 className="tpl-primary mb-2 text-xs font-semibold uppercase tracking-wide">{g.name}</h3>}
+                {g.name && byCategory.size > 1 && <h3 className="tpl-label tpl-label-primary mb-2">{g.name}</h3>}
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {g.list.map((s) => {
                     const on = selected.includes(s.id);
                     const other = chosen && !does(chosen.id, s.id);
                     return (
                       <li key={s.id}>
-                        <label className={`tpl-card tpl-r flex h-full cursor-pointer items-center gap-3 border p-3 transition ${on ? 'border-[var(--tpl-primary)] ring-1 ring-[var(--tpl-primary)]' : 'tpl-border'}`}>
-                          <input type="checkbox" checked={on} onChange={() => toggleService(s.id)} className="h-5 w-5 shrink-0" data-testid={`service-${s.id}`} />
+                        <label className="tpl-option flex h-full min-h-16 cursor-pointer items-center gap-3 px-4 py-3">
+                          <input type="checkbox" checked={on} onChange={() => toggleService(s.id)} className="tpl-check" data-testid={`service-${s.id}`} />
                           <span className="min-w-0 flex-1">
-                            <span className="block font-medium leading-snug">{s.name}</span>
-                            <span className="tpl-muted text-xs">
+                            <span className="block leading-snug font-semibold">{s.name}</span>
+                            <span className="tpl-label mt-0.5 block">
                               {minutesLabel(s.durationMinutes, lang)}
                               {other && ` · ${t('autoSpecialist')}`}
                             </span>
                           </span>
-                          <span className="shrink-0 font-semibold">{money(s.price)}</span>
+                          <span className="tpl-price shrink-0">{money(s.price)}</span>
                         </label>
                       </li>
                     );
@@ -220,21 +305,25 @@ export function BookingSelect({
 
         {/* Групповая бронь мест */}
         {seatCapacity > 1 && (
-          <section aria-labelledby="sec-seats" className="tpl-soft tpl-r p-4" data-testid="seats-block">
+          <section aria-labelledby="sec-seats" className="tpl-soft tpl-r p-4 sm:p-5" data-testid="seats-block">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 id="sec-seats" className="font-semibold">{t('seatsTitle')}</h2>
                 <p className="tpl-muted text-sm">{t('seatsHint')}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => onSeatsChange(Math.max(1, seats - 1))} disabled={seats <= 1} className="tpl-card tpl-border h-10 w-10 rounded-full border text-xl font-semibold disabled:opacity-40" aria-label="−" data-testid="seats-minus">−</button>
-                <span className="w-10 text-center text-xl font-bold" data-testid="seats-value">{seats}</span>
-                <button type="button" onClick={() => onSeatsChange(Math.min(seatCapacity, seats + 1))} disabled={seats >= seatCapacity} className="tpl-card tpl-border h-10 w-10 rounded-full border text-xl font-semibold disabled:opacity-40" aria-label="+" data-testid="seats-plus">+</button>
+                <button type="button" onClick={() => onSeatsChange(Math.max(1, seats - 1))} disabled={seats <= 1} className="tpl-btn-outline tpl-r-sm grid size-11 place-items-center" aria-label="−" data-testid="seats-minus">
+                  <Minus className="size-5" strokeWidth={1.75} aria-hidden />
+                </button>
+                <span className="w-12 text-center text-2xl font-semibold tabular-nums" data-testid="seats-value">{seats}</span>
+                <button type="button" onClick={() => onSeatsChange(Math.min(seatCapacity, seats + 1))} disabled={seats >= seatCapacity} className="tpl-btn-outline tpl-r-sm grid size-11 place-items-center" aria-label="+" data-testid="seats-plus">
+                  <Plus className="size-5" strokeWidth={1.75} aria-hidden />
+                </button>
               </div>
             </div>
             {seats > 1 && (
-              <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm">
-                <input type="checkbox" checked={together} onChange={(e) => onTogetherChange(e.target.checked)} className="mt-0.5 h-4 w-4" data-testid="seats-together" />
+              <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
+                <input type="checkbox" checked={together} onChange={(e) => onTogetherChange(e.target.checked)} className="tpl-check" data-testid="seats-together" />
                 <span>
                   <b>{t('seatsTogether')}</b> <span className="tpl-muted">— {t('seatsTogetherHint')}</span>
                 </span>
@@ -246,8 +335,8 @@ export function BookingSelect({
         {/* 2. Специалист */}
         {relevantSpecialists.length > 0 && (
           <section aria-labelledby="sec-specialist">
-            <h2 id="sec-specialist" className="mb-3 text-lg font-semibold">{t('secSpecialist')}</h2>
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2" data-testid="specialists-row">
+            <h2 id="sec-specialist" className="mb-4 text-lg font-semibold">{t('secSpecialist')}</h2>
+            <Ribbon contentKey={relevantSpecialists.map((x) => x.id).join()} prevLabel={t('scrollPrev')} nextLabel={t('scrollNext')} testId="specialists-row" className="pb-2">
               {[{ id: null as string | null, name: t('anySpecialist'), specialization: null as string | null, photo: null as Record<string, string> | null }, ...relevantSpecialists].map((x) => {
                 const on = specialist === x.id;
                 const count = x.id ? spCount(x.id) : overview?.slots.length;
@@ -260,131 +349,164 @@ export function BookingSelect({
                     onClick={() => pickSpecialist(x.id)}
                     data-testid={`specialist-${x.id ?? 'any'}`}
                     aria-pressed={on}
-                    className={`tpl-r flex w-36 shrink-0 flex-col items-center gap-1.5 border p-3 text-center text-sm transition ${on ? 'tpl-btn border-transparent' : 'tpl-card tpl-border'} ${none && !on ? 'opacity-60' : ''}`}
+                    className={cx('tpl-option flex min-h-32 shrink-0 flex-col items-center gap-1.5 px-2 py-3 text-center text-sm', x.id ? 'w-30' : 'w-36', none && !on && 'opacity-60')}
                   >
-                    <span className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-full text-lg font-semibold ${on ? 'bg-white/20' : 'tpl-soft'}`}>
+                    <span className="tpl-avatar size-12 shrink-0 overflow-hidden text-lg">
                       {x.photo?.thumb ? (
                         <img src={x.photo.thumb} alt="" className="h-full w-full object-cover" />
                       ) : x.id ? (
-                        x.name.charAt(0).toUpperCase()
+                        <span className="tpl-heading">{x.name.charAt(0).toUpperCase()}</span>
                       ) : (
-                        '★'
+                        <Users className="size-5" strokeWidth={1.75} aria-hidden />
                       )}
                     </span>
-                    <span className="line-clamp-2 font-medium leading-tight">{x.name}</span>
-                    {x.specialization && <span className="line-clamp-1 text-xs opacity-75">{x.specialization}</span>}
+                    <span className="line-clamp-2 leading-tight font-semibold">{x.name}</span>
+                    {x.specialization && <span className="tpl-muted line-clamp-1 text-xs">{x.specialization}</span>}
                     {selected.length > 0 && count !== undefined && (
-                      <span className={`mt-auto rounded-full px-2 py-0.5 text-[11px] font-medium ${on ? 'bg-white/20' : count > 0 ? 'tpl-chip' : 'tpl-muted'}`} data-testid={`spcount-${x.id ?? 'any'}`}>
+                      <span className={cx('tpl-label tpl-pill mt-auto px-2 py-0.5', count > 0 && 'tpl-chip tpl-label-primary')} data-testid={`spcount-${x.id ?? 'any'}`}>
                         {count > 0 ? `${count} ${t('windows')}` : t('noWindows')}
                       </span>
                     )}
-                    {doesN !== null && doesN < selected.length && <span className="text-[11px] opacity-70">{t('doesServices')} {doesN}/{selected.length}</span>}
+                    {doesN !== null && doesN < selected.length && <span className="tpl-muted text-xs">{t('doesServices')} {doesN}/{selected.length}</span>}
                   </button>
                 );
               })}
-            </div>
+            </Ribbon>
           </section>
         )}
 
         {/* 3. Дата и время */}
         <section aria-labelledby="sec-time">
-          <h2 id="sec-time" className="mb-3 text-lg font-semibold">{t('secTime')}</h2>
-          <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" role="listbox" aria-label="date">
-            {dates.map((d) => {
-              const p = dayParts(d, lang);
-              const active = d === date;
-              const c = selected.length ? dayCount(d) : undefined;
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => pickDate(d)}
-                  aria-selected={active}
-                  data-testid={`date-${d}`}
-                  className={`tpl-r flex min-w-[3.9rem] flex-col items-center border px-2 py-2 text-sm transition ${active ? 'tpl-btn border-transparent' : 'tpl-card tpl-border'} ${c === 0 && !active ? 'opacity-50' : ''}`}
-                >
-                  <span className="text-xs opacity-80">{p.weekday}</span>
-                  <span className="text-lg font-semibold leading-tight">{p.day}</span>
-                  <span className="text-[10px] opacity-70">{p.month}</span>
-                  {c !== undefined && <span className={`mt-1 h-1.5 w-1.5 rounded-full ${c > 0 ? (active ? 'bg-current' : 'bg-[var(--tpl-primary)]') : 'bg-transparent'}`} aria-label={c > 0 ? `${c} ${t('windows')}` : t('notWorking')} />}
-                </button>
-              );
-            })}
+          <h2 id="sec-time" className="mb-4 text-lg font-semibold">{t('secTime')}</h2>
+          <div className="mb-5">
+            <Ribbon contentKey={dates.join()} prevLabel={t('scrollPrev')} nextLabel={t('scrollNext')} hint role="listbox" label="date" className="pt-1 pb-2">
+              {dates.map((d, i) => {
+                const p = dayParts(d, lang);
+                const active = d === date;
+                const c = selected.length ? dayCount(d) : undefined;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => pickDate(d)}
+                    aria-selected={active}
+                    data-testid={`date-${d}`}
+                    className={cx('tpl-option tpl-date relative flex h-18 w-14 shrink-0 flex-col items-center justify-center gap-0.5 px-1', i === 0 && 'is-today', c === 0 && !active && 'opacity-55')}
+                  >
+                    <span className="tpl-label">{p.weekday}</span>
+                    <span className="text-xl leading-none font-semibold tabular-nums">{p.day}</span>
+                    <span className="text-xs leading-none">{p.month}</span>
+                    {c !== undefined && (
+                      <span
+                        className={cx('mt-1 size-1.5 rounded-full', c > 0 ? (active ? 'bg-current' : 'tpl-dot') : 'tpl-border-strong border')}
+                        aria-label={c > 0 ? `${c} ${t('windows')}` : t('notWorking')}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </Ribbon>
           </div>
 
           {!selected.length ? (
             <p className="tpl-soft tpl-r px-4 py-6 text-center text-sm" data-testid="pick-service-first">{t('pickServiceFirst')}</p>
           ) : error ? (
-            <p className="text-sm text-rose-600">{error}</p>
+            <p className="tpl-alert px-4 py-3 text-sm" role="alert">{error}</p>
           ) : !overview || overview.date !== date ? (
-            <p className="tpl-muted text-sm">{t('loading')}</p>
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-6" role="status" aria-label={t('loading')}>
+              {Array.from({ length: 12 }, (_, i) => (
+                <span key={i} className="tpl-skeleton block h-11" />
+              ))}
+            </div>
           ) : overview.slots.length === 0 ? (
-            <div className="tpl-soft tpl-r px-4 py-5 text-sm">
-              <p>{t('noSlots')}</p>
+            <div className="tpl-soft tpl-r flex flex-col items-center px-4 py-8 text-center">
+              <span className="arch tpl-surface tpl-border-strong mb-3 grid h-16 w-14 place-items-center border" aria-hidden>
+                <CalendarX className="tpl-muted size-6" strokeWidth={1.75} />
+              </span>
+              <p className="font-semibold">{t('dayFull')}</p>
               {nearest && (
-                <button type="button" onClick={() => pickDate(nearest.date)} className="tpl-primary mt-2 font-medium underline" data-testid="nearest-day">
-                  {t('nearestFree')}: {dayParts(nearest.date, lang).weekday}, {dayParts(nearest.date, lang).day} {dayParts(nearest.date, lang).month} →
+                <button
+                  type="button"
+                  onClick={() => pickDate(nearest.date)}
+                  className="tpl-btn-outline tpl-pill mt-4 inline-flex min-h-11 items-center gap-2 px-5 text-sm font-semibold transition-[background-color,border-color] duration-(--dur-1)"
+                  data-testid="nearest-day"
+                >
+                  {t('nearestFree')}: {dayParts(nearest.date, lang).weekday}, {dayParts(nearest.date, lang).day} {dayParts(nearest.date, lang).month}
+                  <ArrowRight className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
                 </button>
               )}
             </div>
           ) : (
-            <div className={`grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6 ${loading ? 'opacity-60' : ''}`} data-testid="slots">
-              {overview.slots.map((s) => {
-                const active = slot?.startAt === s.startAt;
-                return (
-                  <button
-                    key={s.startAt}
-                    type="button"
-                    onClick={() => onSlotChange(s)}
-                    disabled={loading}
-                    data-testid="slot"
-                    aria-pressed={active}
-                    className={`tpl-r border px-2 py-2.5 text-sm font-medium transition ${active ? 'tpl-btn border-transparent' : 'tpl-card tpl-border hover:border-[var(--tpl-primary)]'}`}
-                  >
-                    {timeOnly(s.startAt, tz)}
-                  </button>
-                );
-              })}
+            <div className={cx('space-y-4 transition-opacity duration-(--dur-2)', loading && 'opacity-60')} data-testid="slots">
+              {slotGroups(overview.slots).map((g) => (
+                <div key={g.key}>
+                  {g.label && <p className="tpl-label mb-2">{g.label}</p>}
+                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+                    {g.list.map((s) => {
+                      const active = slot?.startAt === s.startAt;
+                      return (
+                        <button key={s.startAt} type="button" onClick={() => onSlotChange(s)} disabled={loading} data-testid="slot" aria-pressed={active} className="tpl-slot px-1">
+                          {timeOnly(s.startAt, tz)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
           {onWaitlist && selected.length > 0 && (
-            <button type="button" onClick={onWaitlist} className="tpl-primary mt-4 block text-sm underline" data-testid="waitlist-open">
+            <button type="button" onClick={onWaitlist} className="tpl-link mt-5 block min-h-11 text-left text-sm sm:min-h-0" data-testid="waitlist-open">
               {t('waitlistJoin')}
             </button>
           )}
         </section>
       </div>
 
-      {/* Итог: справа на компьютере, снизу на телефоне */}
-      <aside className="tpl-card tpl-r tpl-border sticky bottom-0 z-10 -mx-4 border-t p-4 shadow-lg sm:mx-0 sm:border lg:top-6 lg:bottom-auto lg:shadow-none" data-testid="booking-summary">
-        <h2 className="mb-3 hidden font-semibold lg:block">{t('yourBooking')}</h2>
-        <dl className="hidden space-y-2 text-sm lg:block">
-          <div>
-            <dt className="tpl-muted text-xs">{t('secServices')}</dt>
-            <dd>{selected.length ? selected.map((sid) => <div key={sid}>{data.services.find((s) => s.id === sid)?.name}{seats > 1 ? ` × ${seats}` : ''}</div>) : <span className="tpl-muted">{t('notChosen')}</span>}</dd>
-          </div>
-          {relevantSpecialists.length > 0 && (
+      {/* Итог: справа на компьютере — талон; снизу на телефоне — липкая панель */}
+      <aside className="tpl-summary tpl-dock tpl-surface tpl-border sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t px-4 pt-3 lg:top-6 lg:bottom-auto lg:mx-0 lg:block lg:p-0" data-testid="booking-summary">
+        <div className="hidden lg:block lg:px-5 lg:pt-5">
+          <p className="tpl-label mb-4">{t('yourBooking')}</p>
+          <dl className="space-y-3 text-sm">
             <div>
-              <dt className="tpl-muted text-xs">{t('secSpecialist')}</dt>
-              <dd>{assigned || chosen?.name || <span className="tpl-muted">{t('autoSpecialist')}</span>}</dd>
+              <dt className="tpl-label">{t('secServices')}</dt>
+              <dd className="mt-0.5 font-semibold">{selected.length ? selected.map((sid) => <div key={sid}>{data.services.find((s) => s.id === sid)?.name}{seats > 1 ? ` × ${seats}` : ''}</div>) : notChosen}</dd>
             </div>
-          )}
-          <div>
-            <dt className="tpl-muted text-xs">{t('secTime')}</dt>
-            <dd>{slot ? dateTime(slot.startAt, tz, lang) : <span className="tpl-muted">{t('notChosen')}</span>}</dd>
-          </div>
-        </dl>
-        <div className="flex items-center justify-between gap-3 text-sm lg:mt-4 lg:border-t lg:pt-3 lg:tpl-border">
-          <span className="tpl-muted">
-            {slot ? <span className="lg:hidden">{timeOnly(slot.startAt, tz)} · </span> : null}
-            {quote ? minutesLabel(quote.durationMinutes, lang) : '—'}
-          </span>
-          <span className="text-right">
-            {quote && quote.saleDiscountTotal + quote.promoDiscountTotal > 0 && <s className="tpl-muted mr-2">{money(quote.baseTotal)}</s>}
-            <b className="text-base">{t('total')}: {money(quote?.totalPrice ?? 0)}</b>
-          </span>
+            {relevantSpecialists.length > 0 && (
+              <div>
+                <dt className="tpl-label">{t('secSpecialist')}</dt>
+                <dd className="mt-0.5 font-semibold">{assigned || chosen?.name || <span className="tpl-muted font-normal italic">{t('autoSpecialist')}</span>}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="tpl-label">{t('secTime')}</dt>
+              <dd className="mt-0.5 font-semibold">{slot ? dateTime(slot.startAt, tz, lang) : notChosen}</dd>
+            </div>
+          </dl>
+          <div className="tpl-tear mt-5" aria-hidden />
         </div>
-        <div className="mt-3">{continueBtn}</div>
+        {/* телефон: время или «Выберите время» и сумма */}
+        <div className="min-w-0 flex-1 lg:hidden">
+          <p className={slot ? 'mono-time text-base' : 'tpl-muted text-sm'}>{slot ? timeOnly(slot.startAt, tz) : t('pickTime')}</p>
+          <p className="text-sm">
+            {quote && discount && <s className="tpl-muted mr-1.5">{money(quote.baseTotal)}</s>}
+            <span className="tpl-price">{t('total')}: {money(quote?.totalPrice ?? 0)}</span>
+          </p>
+        </div>
+        <div className="shrink-0 lg:px-5 lg:pt-4">
+          <div className="hidden items-baseline justify-between gap-3 lg:flex">
+            <span className="tpl-label">
+              {t('total')}
+              {quote ? ` · ${minutesLabel(quote.durationMinutes, lang)}` : ''}
+            </span>
+            <span className="text-right">
+              {quote && discount && <s className="tpl-muted mr-2 text-sm">{money(quote.baseTotal)}</s>}
+              <span className="tpl-price text-2xl">{money(quote?.totalPrice ?? 0)}</span>
+            </span>
+          </div>
+          <p className={cx('tpl-muted mt-1 hidden text-xs lg:block', slot && 'invisible')}>{t('pickTime')}</p>
+          <div className="lg:mt-3">{continueBtn}</div>
+        </div>
       </aside>
     </div>
   );

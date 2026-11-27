@@ -72,11 +72,14 @@ function mix(a: Rgb, b: Rgb, p: number): Rgb {
   return [ch(0), ch(1), ch(2)];
 }
 
-/** Цвет того же оттенка, сдвинутый к цвету текста темы, пока не даст 4.5:1 на фоне (для использования как ТЕКСТ). */
-function inkOf(color: Rgb, bg: Rgb, text: Rgb): Rgb {
-  for (let step = 0; step <= 14; step++) {
+/**
+ * Цвет того же оттенка, сдвинутый к цвету текста темы, пока не даст 4.5:1 на КАЖДОМ из фонов
+ * (фон страницы, поверхность карточек, «мягкие» тонированные полосы) — для использования как ТЕКСТ.
+ */
+function inkOf(color: Rgb, backgrounds: Rgb[], text: Rgb): Rgb {
+  for (let step = 0; step <= 16; step++) {
     const m = mix(color, text, 1 - step * 0.05);
-    if (contrast(m, bg) >= 4.5) return m;
+    if (backgrounds.every((b) => contrast(m, b) >= 4.5)) return m;
   }
   return text;
 }
@@ -90,14 +93,18 @@ function derivedColors(c: PublicPageData['template']['colors']): { vars: Record<
   const accent = parseHex(c.accent);
   const bg = parseHex(c.background);
   const text = parseHex(c.text);
-  if (!primary || !accent || !bg || !text) return { vars: {}, dark: false };
+  const surface = parseHex(c.surface);
+  if (!primary || !accent || !bg || !text || !surface) return { vars: {}, dark: false };
+  // те же доли, что у --tpl-tint (10%) и --tpl-tint-strong (18%) в globals.css
+  const tints = [mix(primary, bg, 0.1), mix(primary, bg, 0.18)];
+  const backgrounds = [bg, surface, ...tints];
   // Текст на кнопке — самый контрастный из: фон темы, текст темы, белый, почти чёрный.
   const onPrimary = [bg, text, WHITE, NEAR_BLACK].reduce((best, x) => (contrast(x, primary) > contrast(best, primary) ? x : best));
   return {
     vars: {
       '--tpl-on-primary': toHex(onPrimary),
-      '--tpl-primary-ink': toHex(inkOf(primary, bg, text)),
-      '--tpl-accent-ink': toHex(inkOf(accent, bg, text)),
+      '--tpl-primary-ink': toHex(inkOf(primary, backgrounds, text)),
+      '--tpl-accent-ink': toHex(inkOf(accent, backgrounds, text)),
     },
     dark: luminance(bg) < 0.2,
   };
