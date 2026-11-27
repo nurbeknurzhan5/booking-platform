@@ -22,6 +22,45 @@ export function BrandMark({ size = 32, tone = 'light', className }: { size?: num
   );
 }
 
+/** Первая буква названия без кавычек — для монограмм. */
+export function initialOf(name: string): string {
+  return name.replace(/[«»"'„“]/g, '').trim().charAt(0).toUpperCase();
+}
+
+const MONOGRAM_SIZE = {
+  sm: 'size-7 text-xs', // 28: заголовки колонок календаря
+  md: 'size-10 text-base', // 40: сайдбар, списки
+  lg: 'size-14 text-2xl', // 56: карточки
+  xl: 'size-24 text-5xl', // 96: крупные места
+} as const;
+
+/** Аватар-монограмма в форме окна-арки (бриф §3.5). Без градиента. */
+export function ArchMonogram({
+  name,
+  size = 'md',
+  tone = 'light',
+  className,
+}: {
+  name: string;
+  size?: keyof typeof MONOGRAM_SIZE;
+  tone?: BrandTone;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        'arch inline-grid shrink-0 place-items-center pt-0.5 font-display leading-none font-semibold',
+        MONOGRAM_SIZE[size],
+        tone === 'evening' ? 'bg-evening-3 text-saffron' : 'bg-ultra-100 text-ultra-700',
+        className,
+      )}
+    >
+      {initialOf(name)}
+    </span>
+  );
+}
+
 /** Знак + название продукта «Онлайн-запись» (Literata 600, 18 px). Название продукта не меняется. */
 export function Wordmark({ tone = 'light', markSize = 28, className }: { tone?: BrandTone; markSize?: number; className?: string }) {
   return (

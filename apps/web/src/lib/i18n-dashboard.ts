@@ -415,6 +415,12 @@ const ru = {
   wl_cancelled: 'Удалён',
   wl_expired: 'Истёк срок',
   wl_pending_otp: 'Не подтверждён',
+  navWork: 'Работа',
+  navSetup: 'Настройка',
+  navPage: 'Страница',
+  navBusiness: 'Бизнес',
+  adminTag: 'Админ',
+  tableEmpty: 'Здесь пока пусто',
 };
 
 type Dict = typeof ru;
@@ -829,6 +835,12 @@ const kk: Dict = {
   wl_cancelled: 'Жойылды',
   wl_expired: 'Мерзімі өтті',
   wl_pending_otp: 'Расталмаған',
+  navWork: 'Жұмыс',
+  navSetup: 'Баптау',
+  navPage: 'Бет',
+  navBusiness: 'Бизнес',
+  adminTag: 'Әкімші',
+  tableEmpty: 'Әзірге бос',
 };
 
 const DICTS = { ru, kk } as const;
