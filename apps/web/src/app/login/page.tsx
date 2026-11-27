@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Button, Field, Input } from '@/components/ui';
+import { Alert, Button, cx, Field, Input } from '@/components/ui';
+import { Wordmark } from '@/components/Brand';
 import { DashI18nProvider, useT } from '@/lib/i18n-dashboard';
 import { apiPath } from '@/lib/api-path';
 
@@ -65,46 +67,101 @@ function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-semibold">{mustChange ? t('changePassword') : t('login')}</h1>
-          <button type="button" onClick={() => setLang(lang === 'ru' ? 'kk' : 'ru')} className="text-xs uppercase text-slate-500">{lang === 'ru' ? 'kk' : 'ru'}</button>
+    <main className="grid min-h-dvh bg-paper text-ink lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col px-5 pt-4 pb-6 sm:px-10 lg:px-14">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" aria-label="Онлайн-запись" className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
+            <Wordmark markSize={28} />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setLang(lang === 'ru' ? 'kk' : 'ru')}
+            className="focus-ring mono-label inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-ink-2 transition-colors duration-(--dur-1) hover:bg-paper-2 hover:text-ink active:bg-line"
+          >
+            {lang === 'ru' ? 'kk' : 'ru'}
+          </button>
         </div>
-        <Alert>{error}</Alert>
-        {!mustChange && (
-          <>
-            <Field label={t('email')}>
-              <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="email" />
-            </Field>
-            <Field label={t('password')}>
-              <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} data-testid="password" />
-            </Field>
-            {needTotp && (
-              <Field label={t('totp')}>
-                <Input inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" value={totp} onChange={(e) => setTotp(e.target.value)} data-testid="totp" />
-              </Field>
+        {/* На телефоне вместо вечерней панели — тонкая линейка под знаком */}
+        <span aria-hidden className="ruler mt-3 block h-3 text-line-strong lg:hidden" style={{ '--hours': 24 } as CSSProperties} />
+
+        <div className="flex flex-1 items-center py-10 lg:py-16">
+          <form onSubmit={submit} className="mx-auto w-full max-w-100">
+            <h1 className="font-display-tight text-3xl text-ink sm:text-4xl">{mustChange ? t('changePassword') : t('loginTitle')}</h1>
+            {!mustChange && (
+              <p className="mt-3 text-ink-2">
+                {t('loginLead')}{' '}
+                <Link href="/ru/cabinet" className="focus-ring rounded-xs text-ultra-600 underline underline-offset-3 hover:text-ultra-700 hover:decoration-2">
+                  {t('loginLeadLink')}
+                </Link>
+                .
+              </p>
             )}
-          </>
-        )}
-        {mustChange && (
-          <Field label={t('newPassword')}>
-            <Input type="password" autoComplete="new-password" minLength={10} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} data-testid="new-password" />
-          </Field>
-        )}
-        <Button type="submit" loading={busy} className="w-full" data-testid="login-submit">
-          {mustChange ? t('save') : t('signIn')}
-        </Button>
-        {!mustChange && <p className="text-xs text-slate-500">{t('forgotPasswordHint')}</p>}
-        {mustChange && <p className="text-xs text-slate-500">{t('newPasswordHint')}</p>}
-        <p className="flex justify-between text-xs">
-          <Link href="/" className="text-slate-500 underline">← {t('homePage')}</Link>
-          <Link href="/ru/cabinet" className="text-brand-700 underline">{t('clientCabinetLink')}</Link>
+            <div className="mt-8 space-y-4">
+              <Alert>{error}</Alert>
+              {!mustChange && (
+                <>
+                  <Field label={t('email')}>
+                    <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="email" />
+                  </Field>
+                  <Field label={t('password')}>
+                    <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} data-testid="password" />
+                  </Field>
+                  {needTotp && (
+                    <Field label={t('totp')}>
+                      {/* Одно поле поверх шести ячеек-окошек (globals.css .otp); подсвечена ячейка следующей цифры */}
+                      <span className="otp">
+                        <span className="otp-cells" aria-hidden>
+                          {Array.from({ length: 6 }, (_, i) => (
+                            <span key={i} data-active={i === Math.min(totp.length, 5) ? '' : undefined} />
+                          ))}
+                        </span>
+                        <input inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))} data-testid="totp" />
+                      </span>
+                    </Field>
+                  )}
+                </>
+              )}
+              {mustChange && (
+                <Field label={t('newPassword')}>
+                  <Input type="password" autoComplete="new-password" minLength={10} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} data-testid="new-password" />
+                </Field>
+              )}
+              <Button type="submit" loading={busy} className="w-full sm:min-h-11" data-testid="login-submit">
+                {mustChange ? t('save') : t('signIn')}
+              </Button>
+              <p className="text-xs text-ink-3">{mustChange ? t('newPasswordHint') : t('forgotPasswordHint')}</p>
+            </div>
+          </form>
+        </div>
+
+        <Link href="/" className="focus-ring group -ml-1 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg px-1 text-sm text-ink-2 hover:text-ink">
+          <ArrowLeft className="size-4 transition-transform duration-(--dur-2) ease-out group-hover:-translate-x-0.5" strokeWidth={1.75} aria-hidden />
+          {t('homePage')}
+        </Link>
+      </div>
+
+      {/* «Вечерние окна»: фасад 6×5, семь окон горят — свободное время (декор) */}
+      <aside className="relative hidden overflow-hidden bg-evening text-evening-text lg:flex lg:flex-col lg:items-center lg:justify-center">
+        <div aria-hidden className="dot-grid-evening absolute inset-0" />
+        <div aria-hidden className="relative grid grid-cols-6 gap-x-5 gap-y-6">
+          {Array.from({ length: 30 }, (_, i) => (
+            <span
+              key={i}
+              className={cx('block h-9 w-7 rounded-t-full rounded-b-xs border', LIT.has(i) ? 'border-saffron bg-saffron' : 'border-evening-line bg-evening-2')}
+            />
+          ))}
+        </div>
+        <p className="mono-label absolute bottom-10 left-14 flex items-center gap-2.5 text-evening-muted">
+          <span aria-hidden className="h-3 w-2.5 rounded-t-full rounded-b-xs bg-saffron" />
+          {t('loginWindowsNote')}
         </p>
-      </form>
+      </aside>
     </main>
   );
 }
+
+/** Горящие окна фасада (номер ячейки 0–29, слева направо, сверху вниз) — фиксированный узор. */
+const LIT = new Set([2, 6, 10, 15, 19, 23, 26]);
 
 export default function LoginPage() {
   return (

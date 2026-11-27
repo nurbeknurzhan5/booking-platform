@@ -79,9 +79,13 @@
   --text-2xs--line-height: 1rem;
   --text-display: clamp(2.5rem, 1.55rem + 4.2vw, 4.75rem);
   --text-display--line-height: 1.03;
+  /* display на телефонах уже 360 px: «записывается» в 40 px шире колонки 280 px */
+  --text-display-sm: 2.125rem;
+  --text-display-sm--line-height: 1.05;
   --tracking-display: -0.025em;
   --tracking-snug: -0.01em; /* вордмарк, H2 секций кабинета */
   --tracking-label: 0.08em;
+  --leading-prose: 1.7; /* длинный текст (юридические документы) */
 
   /* — Радиусы по уровню вложенности — */
   --radius-xs: 4px;
@@ -100,8 +104,13 @@
   --shadow-press: inset 0 -2px 0 rgb(23 24 43 / 0.18);
   --shadow-mark: inset 3px 0 0 var(--color-saffron); /* активный пункт «вечернего» сайдбара */
 
+  /* — Брейкпоинты: xs — самые узкие телефоны (320–359 px) — */
+  --breakpoint-xs: 22.5rem;
+
   /* — Контейнеры — */
   --container-cabinet: 70rem; /* 1120px: контент кабинета */
+  --container-site: 75rem; /* 1200px: лендинг и служебные страницы платформы */
+  --container-prose: 68ch; /* юридические документы */
 
   /* — Движение — */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -269,6 +278,80 @@
   }
 }
 
+/*
+ * Липкая шапка лендинга: граница line появляется после первых 48 px прокрутки (scroll-driven, без JS).
+ * Без поддержки или при reduced-motion граница видна всегда.
+ */
+.scroll-edge {
+  border-bottom: 1px solid var(--color-line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .scroll-edge {
+      animation: scroll-edge linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 48px;
+    }
+  }
+}
+@keyframes scroll-edge {
+  from {
+    border-bottom-color: transparent;
+  }
+}
+
+/*
+ * Код из приложения (вход, §7.2): одно поле поверх шести ячеек-окошек. Поведение поля прежнее (одна строка, pattern).
+ * Plex Mono — моноширинный с шириной знака 0.6em: межбуквенный интервал = шаг ячейки − 0.6em ставит каждую цифру в центр ячейки.
+ */
+.otp {
+  --pitch: 1.75em;
+  position: relative;
+  display: block;
+  width: calc(var(--pitch) * 6);
+  height: 2.25em;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+.otp-cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(6, var(--pitch));
+  pointer-events: none;
+}
+.otp-cells > span {
+  margin-inline: 0.125em;
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+.otp:hover .otp-cells > span {
+  border-color: var(--color-ink-3);
+}
+.otp:has(input:focus) .otp-cells > span[data-active] {
+  border-color: var(--color-ultra-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ultra-600) 20%, transparent);
+}
+.otp input {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--pitch) * 6 + 1em);
+  padding: 0 0 0 calc((var(--pitch) - 0.6em) / 2);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: calc(var(--pitch) - 0.6em);
+  caret-color: var(--color-ultra-600);
+  outline: none;
+}
+
 /* — Утилиты графического языка (§3.5) — */
 @utility font-display-tight {
   font-family: var(--font-display);
@@ -300,6 +383,12 @@
   background-image: radial-gradient(circle at 1px 1px, rgb(23 24 43 / 0.09) 1px, transparent 0);
   background-size: 24px 24px;
   mask-image: radial-gradient(ellipse at 30% 40%, #000 30%, transparent 75%);
+}
+/* Точечная сетка на «вечерней» панели входа: точки evening-text 8% */
+@utility dot-grid-evening {
+  background-image: radial-gradient(circle at 1px 1px, rgb(238 234 224 / 0.08) 1px, transparent 0);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse at 50% 45%, #000 35%, transparent 80%);
 }
 @utility ruler {
   /* --hours: число часов на шкале; цвет делений из currentColor */
