@@ -352,7 +352,23 @@
   outline: none;
 }
 
+/*
+ * Календарь записей (§7.6): колонки специалистов не уже 220 px на телефоне и планшете (листаются с привязкой),
+ * 144 px на десктопе.
+ */
+.cal-cols {
+  --cal-col: 13.75rem;
+}
+@media (min-width: 64rem) {
+  .cal-cols {
+    --cal-col: 9rem;
+  }
+}
 /* — Утилиты графического языка (§3.5) — */
+/* Лента с прокруткой: правый край растворяется, пока справа есть ещё колонки */
+@utility fade-r {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
 @utility font-display-tight {
   font-family: var(--font-display);
   letter-spacing: -0.02em;

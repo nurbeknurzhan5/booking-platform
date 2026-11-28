@@ -332,6 +332,31 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
   );
 }
 
+/** Переключатель-сегменты (вид календаря, устройство предпросмотра): кнопки с aria-pressed в утопленной рамке. */
+export function Segmented<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: Array<{ value: T; label: ReactNode }>; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex rounded-lg border border-line-strong bg-paper-2 p-0.5">
+      {items.map((i) => {
+        const active = i.value === value;
+        return (
+          <button
+            key={i.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(i.value)}
+            className={cx(
+              'focus-ring min-h-11 rounded-md px-3 text-sm transition-[color,background-color,box-shadow] duration-(--dur-1) sm:min-h-8',
+              active ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-2 hover:text-ink active:bg-line',
+            )}
+          >
+            {i.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Шапка страницы: mono-метка (необязательно) → H1 Literata → подзаголовок; действия справа, на телефоне под заголовком. */
 export function PageHeader({ title, actions, subtitle, eyebrow }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (

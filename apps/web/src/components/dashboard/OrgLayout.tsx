@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeftRight, BarChart3, Building2, CalendarClock, CalendarDays, Contact, Globe, Hourglass, LayoutDashboard, LogOut, Menu, Palette, Plug, Scissors, Settings, Star, TicketPercent, UserCog, Users, Wrench, X,
   type LucideIcon,
@@ -30,13 +30,40 @@ function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const base = `/dashboard/${org.id}`;
+  const asideRef = useRef<HTMLElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Мобильное меню закрывается по Esc (как модалка)
+  /*
+   * Мобильное меню: при открытии фокус переходит в меню (первый элемент), контент под подложкой — inert;
+   * Esc и подложка закрывают меню и возвращают фокус на кнопку «menu». На десктопе (≥ lg) меню всегда закрыто.
+   */
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    // в момент коммита шторка может быть ещё visibility:hidden (переход) — focus() тогда молча не срабатывает,
+    // поэтому пробуем каждый кадр, пока фокус реально не окажется в меню (не дольше ~20 кадров)
+    let raf = 0;
+    let tries = 0;
+    const focusFirst = () => {
+      const aside = asideRef.current;
+      if (!aside || aside.contains(document.activeElement)) return;
+      aside.querySelector<HTMLElement>('select, a[href], button')?.focus();
+      if (!aside.contains(document.activeElement) && ++tries < 20) raf = requestAnimationFrame(focusFirst);
+    };
+    raf = requestAnimationFrame(focusFirst);
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      menuBtnRef.current?.focus();
+    };
+    const mq = window.matchMedia('(min-width: 64rem)');
+    const onMq = () => mq.matches && setOpen(false);
     window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    mq.addEventListener('change', onMq);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', h);
+      mq.removeEventListener('change', onMq);
+    };
   }, [open]);
 
   // Те же пункты и права, что и раньше; сгруппированы по смыслу (бриф §5: Работа, Настройка, Страница, Бизнес).
@@ -86,6 +113,7 @@ function Shell({ children }: { children: ReactNode }) {
         Единственная role=navigation на странице (e2e: «menu → Записи»).
       */}
       <aside
+        ref={asideRef}
         id="org-sidebar"
         className={cx(
           'evening-focus fixed top-14 bottom-0 left-0 z-40 flex w-70 flex-col bg-evening text-evening-text',
@@ -152,13 +180,22 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </aside>
-      {open && <div className="fixed inset-x-0 top-14 bottom-0 z-30 animate-fade bg-ink/45 lg:hidden" onClick={() => setOpen(false)} />}
+      {open && (
+        <div
+          className="fixed inset-x-0 top-14 bottom-0 z-30 animate-fade bg-ink/45 lg:hidden"
+          onClick={() => {
+            setOpen(false);
+            menuBtnRef.current?.focus();
+          }}
+        />
+      )}
       <div className="min-w-0 flex-1">
         <header className="evening-focus sticky top-0 z-40 flex h-14 items-center gap-3 bg-evening pr-2 pl-4 text-evening-text lg:hidden">
           <BrandMark size={28} tone="evening" />
           <span className="min-w-0 flex-1 truncate font-display text-base font-semibold tracking-snug">{org.name}</span>
           <button
             type="button"
+            ref={menuBtnRef}
             onClick={() => setOpen((v) => !v)}
             aria-label="menu"
             aria-expanded={open}
@@ -168,7 +205,7 @@ function Shell({ children }: { children: ReactNode }) {
             {open ? <X className="size-5" strokeWidth={1.75} aria-hidden /> : <Menu className="size-5" strokeWidth={1.75} aria-hidden />}
           </button>
         </header>
-        <div className="mx-auto max-w-cabinet p-4 sm:p-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-cabinet p-4 sm:p-6 lg:px-8 lg:py-8" inert={open || undefined}>
           {(org.subscriptionStatus === 'expired' || org.subscriptionStatus === 'suspended') && <div className="mb-4"><Alert tone="red">{t('subInactive')}</Alert></div>}
           {org.subscriptionStatus === 'grace_period' && <div className="mb-4"><Alert tone="amber">{t('subGrace')}</Alert></div>}
           {children}

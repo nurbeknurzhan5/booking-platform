@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { Check, Palette, PenLine } from 'lucide-react';
 import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Modal, PageHeader, Spinner, cx } from '@/components/ui';
+import { Alert, Badge, Button, EmptyState, Modal, PageHeader, Segmented, SkeletonCards, Tabs, cx } from '@/components/ui';
+import { BrowserFrame, linkButton } from '@/components/Marketing';
 import { apiPath } from '@/lib/api-path';
 
 interface Scheme {
@@ -36,12 +38,14 @@ type Filter = 'all' | 'recommended' | 'new';
 /** Живой предпросмотр страницы филиала в теме: настоящая страница в iframe, уменьшенная до карточки. */
 function ThemePreview({ src, mobile }: { src: string; mobile?: boolean }) {
   return mobile ? (
-    <div className="relative mx-auto h-[560px] w-[300px] overflow-hidden rounded-[2rem] border-[10px] border-slate-900 bg-white shadow-xl">
-      <iframe title="preview" src={src} loading="lazy" className="pointer-events-none absolute left-0 top-0 h-[700px] w-[375px] origin-top-left scale-[0.746]" />
+    // телефон: экран 375 px уменьшен до 280 (рамка 300 − 2×10)
+    <div className="relative mx-auto h-140 w-75 overflow-hidden rounded-3xl border-10 border-ink bg-surface shadow-lg">
+      <iframe title="preview" src={src} loading="lazy" className="pointer-events-none absolute top-0 left-0 h-[700px] w-[375px] origin-top-left scale-[0.746]" />
     </div>
   ) : (
-    <div className="relative h-[240px] overflow-hidden bg-slate-100">
-      <iframe title="preview" src={src} loading="lazy" tabIndex={-1} className="pointer-events-none absolute left-0 top-0 h-[800px] w-[1280px] origin-top-left scale-[0.3]" />
+    // карточка: страница рендерится в 1/0.3 ширины рамки и уменьшается до неё — масштаб не зависит от ширины колонки
+    <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
+      <iframe title="preview" src={src} loading="lazy" tabIndex={-1} className="pointer-events-none absolute top-0 left-0 h-[333.34%] w-[333.34%] origin-top-left scale-30" />
     </div>
   );
 }
@@ -63,7 +67,7 @@ export default function ThemesPage() {
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
   const [busy, setBusy] = useState<string | null>(null);
 
-  if (!branch) return <Card><p className="text-sm text-slate-500">{t('noBranchSelected')}</p></Card>;
+  if (!branch) return <EmptyState icon={Palette} title={t('noBranchSelected')} />;
   const canEdit = can('pages.edit', branch.id) && canManage;
   const category = orgInfo.data?.businessCategory?.code;
   const current = editor.data?.draft;
@@ -102,68 +106,107 @@ export default function ThemesPage() {
   }
 
   const SchemeDots = ({ x }: { x: Theme }) => (
-    <div className="flex flex-wrap gap-2">
-      {x.config.colorSchemes.map((s) => (
-        <button
-          key={s.key}
-          type="button"
-          title={s.name}
-          aria-label={s.name}
-          onClick={() => setScheme({ ...scheme, [x.id]: s.key })}
-          className={cx('h-7 w-7 rounded-full border-2 transition-transform hover:scale-110', schemeOf(x) === s.key ? 'border-slate-900 ring-2 ring-slate-900/20' : 'border-white shadow')}
-          style={{ background: `linear-gradient(135deg, ${s.primary} 0 50%, ${s.background} 50% 100%)` }}
-        />
-      ))}
+    <div className="flex flex-wrap gap-3">
+      {x.config.colorSchemes.map((s) => {
+        const on = schemeOf(x) === s.key;
+        return (
+          <button
+            key={s.key}
+            type="button"
+            title={s.name}
+            aria-label={s.name}
+            aria-pressed={on}
+            onClick={() => setScheme({ ...scheme, [x.id]: s.key })}
+            className={cx(
+              'focus-ring relative size-5.5 rounded-full transition-transform duration-(--dur-2) ease-out hover:scale-110 active:scale-95',
+              'max-sm:after:absolute max-sm:after:-inset-2.5', // область нажатия 42 px на телефоне
+              on ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : 'ring-1 ring-ink/20',
+            )}
+            // образец схемы: цвет кнопок и фон страницы с жёсткой границей (не декоративный градиент)
+            style={{ background: `linear-gradient(135deg, ${s.primary} 0 50%, ${s.background} 50% 100%)` }}
+          />
+        );
+      })}
     </div>
   );
+  const initialLoading = (themes.loading && !themes.data) || (editor.loading && !editor.data);
 
   return (
     <div>
       <PageHeader
         title={t('themesTitle')}
         subtitle={t('themesSubtitle')}
-        actions={<Link href={`/dashboard/${org.id}/branches/${branch.id}/page-editor`}><Button variant="secondary">{t('editPage')}</Button></Link>}
+        actions={
+          <Link href={`/dashboard/${org.id}/branches/${branch.id}/page-editor`} className={linkButton('secondary')}>
+            <PenLine className="size-4 text-ink-3" strokeWidth={1.75} aria-hidden />
+            {t('editPage')}
+          </Link>
+        }
       />
-      <Alert>{msg.err}</Alert>
-      {msg.ok && <Alert tone="green">{msg.ok}</Alert>}
-      <div className="mb-5 flex flex-wrap gap-2">
-        {(['all', 'recommended', 'new'] as Filter[]).map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={cx('rounded-full px-4 py-1.5 text-sm font-medium', filter === f ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50')}>
-            {t(`themeFilter_${f}` as 'themeFilter_all')}
-          </button>
-        ))}
+      <div className="mb-4 space-y-3 empty:hidden">
+        <Alert>{msg.err}</Alert>
+        {msg.ok && <Alert tone="green">{msg.ok}</Alert>}
       </div>
-      {themes.loading || editor.loading ? <Spinner /> : (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" data-testid="theme-store">
+      <Tabs<Filter> value={filter} onChange={setFilter} items={(['all', 'recommended', 'new'] as Filter[]).map((f) => ({ value: f, label: t(`themeFilter_${f}` as 'themeFilter_all') }))} />
+      {initialLoading ? (
+        <SkeletonCards count={4} className="md:grid-cols-2 lg:grid-cols-2" />
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2" data-testid="theme-store">
           {list.map((x) => {
             const isCurrent = current?.templateId === x.id;
+            const applied = isCurrent && schemeOf(x) === current?.colorScheme;
             return (
-              <div key={x.id} className={cx('overflow-hidden rounded-2xl border bg-white shadow-sm', isCurrent ? 'border-brand-500 ring-2 ring-brand-500/30' : 'border-slate-200')} data-testid={`theme-${x.key}`}>
-                <button type="button" className="block w-full text-left" onClick={() => setOpen(x)} aria-label={`${t('preview')}: ${x.name}`}>
-                  <ThemePreview src={previewSrc(x)} />
+              <article
+                key={x.id}
+                className={cx(
+                  'flex min-w-0 flex-col rounded-xl border bg-surface p-3 transition-[transform,box-shadow,border-color] duration-(--dur-2) ease-out hover:-translate-y-0.5 hover:shadow-md',
+                  isCurrent ? 'border-ultra-600 ring-1 ring-ultra-600' : 'border-line hover:border-line-strong',
+                )}
+                data-testid={`theme-${x.key}`}
+              >
+                <button type="button" className="focus-ring block w-full rounded-lg text-left" onClick={() => setOpen(x)} aria-label={`${t('preview')}: ${x.name}`}>
+                  <BrowserFrame className="rounded-lg">
+                    <ThemePreview src={previewSrc(x)} />
+                  </BrowserFrame>
                 </button>
-                <div className="space-y-3 p-4">
+                <div className="flex flex-1 flex-col px-1 pt-4 pb-1 sm:px-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-lg font-semibold">{x.name}</h3>
-                    {x.isNew && <Badge tone="amber">{t('themeNew')}</Badge>}
-                    {recommended(x) && <Badge tone="blue">{t('themeRecommended')}</Badge>}
-                    {isCurrent && <Badge tone="green">{t('themeCurrent')}</Badge>}
-                  </div>
-                  {x.description && <p className="text-sm text-slate-600">{x.description}</p>}
-                  <SchemeDots x={x} />
-                  <div className="flex gap-2 pt-1">
-                    <Button size="sm" variant="secondary" onClick={() => setOpen(x)}>{t('preview')}</Button>
-                    {canEdit && (
-                      <Button size="sm" loading={busy === x.id} onClick={() => apply(x)} disabled={isCurrent && schemeOf(x) === current?.colorScheme} data-testid={`apply-${x.key}`}>
-                        {isCurrent && schemeOf(x) === current?.colorScheme ? '✓' : t('themeApply')}
-                      </Button>
+                    <h3 className="mr-1 font-display text-xl font-semibold tracking-snug text-ink">{x.name}</h3>
+                    {isCurrent && (
+                      <span className="inline-flex h-6 items-center gap-1.5 rounded-sm bg-saffron px-2 text-xs font-medium whitespace-nowrap text-ink">
+                        <span className="size-1.5 rounded-full bg-ink" aria-hidden />
+                        {t('themeCurrent')}
+                      </span>
                     )}
+                    {recommended(x) && (
+                      <span className="inline-flex h-6 items-center rounded-sm border border-ultra-600 px-2 text-xs font-medium whitespace-nowrap text-ultra-700">{t('themeRecommended')}</span>
+                    )}
+                    {x.isNew && <Badge>{t('themeNew')}</Badge>}
+                  </div>
+                  {x.description && <p className="mt-1.5 text-sm text-ink-2">{x.description}</p>}
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4">
+                    <SchemeDots x={x} />
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => setOpen(x)}>{t('preview')}</Button>
+                      {canEdit && (
+                        <Button size="sm" loading={busy === x.id} onClick={() => apply(x)} disabled={applied} data-testid={`apply-${x.key}`}>
+                          {applied ? (
+                            <>
+                              <Check className="size-4" strokeWidth={2} aria-hidden />
+                              <span className="sr-only">{t('themeCurrent')}</span>
+                            </>
+                          ) : (
+                            t('themeApply')
+                          )}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
-          {list.length === 0 && <Card><p className="text-sm text-slate-500">{t('empty')}</p></Card>}
+          {list.length === 0 && <EmptyState icon={Palette} title={t('empty')} className="md:col-span-2" />}
         </div>
       )}
 
@@ -172,17 +215,24 @@ export default function ThemesPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <SchemeDots x={open} />
-              <div className="flex gap-2">
-                <Button size="sm" variant={device === 'desktop' ? 'primary' : 'secondary'} onClick={() => setDevice('desktop')}>{t('desktop')}</Button>
-                <Button size="sm" variant={device === 'mobile' ? 'primary' : 'secondary'} onClick={() => setDevice('mobile')}>{t('mobile')}</Button>
-              </div>
+              <Segmented
+                value={device}
+                onChange={setDevice}
+                label={t('preview')}
+                items={[
+                  { value: 'desktop', label: t('desktop') },
+                  { value: 'mobile', label: t('mobile') },
+                ]}
+              />
             </div>
             {device === 'mobile' ? (
               <ThemePreview src={previewSrc(open, 'mobile')} mobile />
             ) : (
-              <div className="relative h-[420px] overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                <iframe title="preview" src={previewSrc(open)} className="absolute left-0 top-0 h-[1050px] w-[1280px] origin-top-left scale-[0.4] sm:scale-[0.55]" />
-              </div>
+              <BrowserFrame className="rounded-lg">
+                <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
+                  <iframe title="preview" src={previewSrc(open)} className="absolute top-0 left-0 h-[200%] w-[200%] origin-top-left scale-50" />
+                </div>
+              </BrowserFrame>
             )}
             {canEdit && (
               <div className="flex justify-end">

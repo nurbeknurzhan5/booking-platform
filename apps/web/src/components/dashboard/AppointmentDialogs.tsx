@@ -54,7 +54,7 @@ export function NewAppointmentDialog({ open, onClose, onCreated }: { open: boole
       <div className="space-y-4">
         <Alert>{error}</Alert>
         <div>
-          <p className="mb-2 text-xs font-medium text-slate-600">{t('services')}</p>
+          <p className="mb-2 text-sm font-medium text-ink-2">{t('services')}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {active.map((s) => (
               <Checkbox
@@ -80,7 +80,7 @@ export function NewAppointmentDialog({ open, onClose, onCreated }: { open: boole
           </Field>
         ))}
         {selected.length > 0 && (
-          <div className="tpl rounded-lg bg-white">
+          <div className="tpl rounded-lg border border-line p-3 sm:p-4">
             <SlotPicker lang="ru" timezone={branch.timezone} fetchSlots={fetchSlots} onSelect={(s) => setSlot(s.startAt)} selected={slot} days={30} />
           </div>
         )}
@@ -168,11 +168,11 @@ export function AppointmentActionsDialog({ appt, onClose, onChanged }: { appt: A
   return (
     <Modal open onClose={() => { setMode('menu'); onClose(); }} title={`${appt.client.name} · ${dateTime(appt.startAt, appt.timezone)}`} wide={mode === 'reschedule'}>
       <Alert>{error}</Alert>
-      <ul className="mb-4 mt-2 text-sm">
+      <ul className="mt-1 mb-5 space-y-1 text-sm text-ink">
         {appt.items.map((i, k) => (
           <li key={k}>{i.serviceNameSnapshot}{i.specialistNameSnapshot ? ` · ${i.specialistNameSnapshot}` : ''} · {money(i.finalPrice)}</li>
         ))}
-        <li className="mt-1 text-slate-500">{appt.client.phone}{appt.comment ? ` · ${appt.comment}` : ''}</li>
+        <li className="text-ink-3">{appt.client.phone}{appt.comment ? ` · ${appt.comment}` : ''}</li>
       </ul>
       {mode === 'menu' && (
         <div className="flex flex-wrap gap-2">
@@ -193,7 +193,7 @@ export function AppointmentActionsDialog({ appt, onClose, onChanged }: { appt: A
         </div>
       )}
       {mode === 'reschedule' && (
-        <div className="tpl rounded-lg bg-white">
+        <div className="tpl rounded-lg border border-line p-3 sm:p-4">
           <SlotPicker
             lang="ru"
             timezone={appt.timezone}
