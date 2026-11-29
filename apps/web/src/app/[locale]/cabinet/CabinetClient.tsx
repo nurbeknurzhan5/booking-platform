@@ -123,7 +123,7 @@ export function CabinetClient({ lang }: { lang: string }) {
             >
               <label className="block">
                 <span className="mb-1.5 block text-sm font-medium">{t('phone')}</span>
-                <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 7__ ___ __ __" className="tpl-input" disabled={codeSent} />
+                <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 7__ ___ __ __" inputMode="tel" autoComplete="tel" className="tpl-input font-mono tabular-nums" disabled={codeSent} />
               </label>
               {codeSent && (
                 <label className="block">

@@ -72,6 +72,8 @@ export default function ThemesPage() {
   const category = orgInfo.data?.businessCategory?.code;
   const current = editor.data?.draft;
   const recommended = (x: Theme) => !!category && !!x.config.tags?.includes(category);
+  // «Новинка» выделяет тему только среди старых: если новые все (каталог моложе 30 дней), метка ничего не различает.
+  const showNewBadge = (themes.data ?? []).some((x) => !x.isNew);
   const list = (themes.data ?? []).filter((x) => (filter === 'new' ? x.isNew : filter === 'recommended' ? recommended(x) : true));
   const schemeOf = (x: Theme) => scheme[x.id] ?? (current?.templateId === x.id ? current.colorScheme : x.config.colorSchemes[0]!.key);
   const previewSrc = (x: Theme, dev: 'desktop' | 'mobile' = 'desktop') => `/preview/${org.id}/${branch.id}?device=${dev}&templateId=${x.id}&colorScheme=${schemeOf(x)}`;
@@ -182,7 +184,7 @@ export default function ThemesPage() {
                     {recommended(x) && (
                       <span className="inline-flex h-6 items-center rounded-sm border border-ultra-600 px-2 text-xs font-medium whitespace-nowrap text-ultra-700">{t('themeRecommended')}</span>
                     )}
-                    {x.isNew && <Badge>{t('themeNew')}</Badge>}
+                    {showNewBadge && x.isNew && <Badge>{t('themeNew')}</Badge>}
                   </div>
                   {x.description && <p className="mt-1.5 text-sm text-ink-2">{x.description}</p>}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4">

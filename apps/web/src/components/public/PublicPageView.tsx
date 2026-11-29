@@ -76,7 +76,7 @@ function Section({
           {num && <p className="tpl-label mb-2">{num}</p>}
           <div className={cx('flex flex-wrap items-baseline gap-x-3 gap-y-1', center && 'justify-center')}>
             <h2 className={cx('tpl-heading tpl-section-title', density === 'ref' ? 'text-xl' : 'text-3xl sm:text-4xl')}>{title}</h2>
-            {count && <span className="tpl-label">{count}</span>}
+            {count && <span className="tpl-label tpl-count">{count}</span>}
           </div>
         </div>
         {children}
@@ -200,6 +200,28 @@ function QuickBlock({ data, now, vertical, hasMap }: { data: PublicPageData; now
 const MD_COLS: Record<number, string> = { 1: 'md:grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' };
 const REF_SECTIONS = new Set(['schedule', 'contacts', 'map', 'socials']);
 
+/** Сетка мастеров по их числу (5 = «пять и больше»): колонок не больше, чем карточек. */
+const SPEC_GRID: Record<number, string> = {
+  1: 'max-w-md',
+  2: 'grid-cols-2',
+  3: 'grid-cols-2 sm:grid-cols-3',
+  4: 'grid-cols-2 lg:grid-cols-4',
+  5: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+};
+
+/**
+ * Галерея по числу фото: 1 — широкий кадр, 2 — пара 4:3, 4 — строка из четырёх; иначе 2/3 колонки, а первый кадр
+ * растягивается на две, если иначе в последнем ряду осталась бы пустая ячейка (на мобиле — при нечётном числе).
+ */
+function galleryLayout(n: number): { grid: string; first: string; rest: string } {
+  if (n === 1) return { grid: 'grid-cols-1', first: 'aspect-[3/2] sm:aspect-[21/9]', rest: '' };
+  if (n === 2) return { grid: 'grid-cols-2', first: 'aspect-[4/3]', rest: 'aspect-[4/3]' };
+  if (n === 4) return { grid: 'grid-cols-2 lg:grid-cols-4', first: 'aspect-square', rest: 'aspect-square' };
+  const mobile = n % 2 === 1 ? 'col-span-2 aspect-[2/1]' : 'aspect-square';
+  const desktop = n % 3 === 2 ? 'sm:col-span-2 sm:aspect-[2/1]' : 'sm:col-span-1 sm:aspect-square';
+  return { grid: 'grid-cols-2 sm:grid-cols-3', first: cx(mobile, desktop), rest: 'aspect-square' };
+}
+
 /** Публичная страница филиала (§13) в выбранной теме (макет + стиль + цветовая схема). */
 export function PublicPageView({ data, preview = false, device }: { data: PublicPageData; preview?: boolean; device?: 'mobile' | 'desktop' }) {
   const lang = data.locale;
@@ -303,7 +325,9 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
   ).filter(([s]) => has(s) && (s !== 'resources' || !!data.resources?.length) && (s !== 'specialists' || data.specialists.length > 0));
 
   const cover = data.content.cover;
-  const quick = <QuickBlock data={data} now={now} hasMap={hasMap} />;
+  const shortAbout = !!data.content.about && data.content.about.length <= 240 && !data.content.about.includes('\n');
+  const galleryGrid = galleryLayout(data.content.gallery.length);
+  const quick =<QuickBlock data={data} now={now} hasMap={hasMap} />;
 
   const heroInfo = (light: boolean) => (
     <>
@@ -485,9 +509,17 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
       if (!data.content.about) return null;
       // В макетах с засечками первая фраза — курсивом шрифта темы.
       const m = theme.font === 'serif' ? /^(.+?[.!?…])(\s+[\s\S]*)?$/.exec(data.content.about) : null;
+      // Короткий текст (пара строк) — крупной типографикой в основной плотности, а не две строки в воздушной полосе.
+      const short = shortAbout;
       return (
         <Section key="about" id="about" title={t('about')} density={density} num={num} center={centerTitles}>
-          <p className={cx('max-w-3xl text-lg leading-relaxed whitespace-pre-line sm:text-xl', centerTitles && 'mx-auto text-center')}>
+          <p
+            className={cx(
+              'whitespace-pre-line',
+              short ? 'max-w-4xl text-2xl leading-snug font-medium text-balance sm:text-3xl' : 'max-w-3xl text-lg leading-relaxed sm:text-xl',
+              centerTitles && 'mx-auto text-center',
+            )}
+          >
             {m ? (
               <>
                 <em className="tpl-heading font-normal">{m[1]}</em>
@@ -503,9 +535,9 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
     gallery: (num) =>
       data.content.gallery.length ? (
         <Section key="gallery" id="gallery" title={t('gallery')} num={num} center={centerTitles}>
-          <div className="tpl-gallery grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className={cx('tpl-gallery grid gap-3', galleryGrid.grid)}>
             {data.content.gallery.map((g, i) => (
-              <img key={i} src={g.medium} alt="" loading="lazy" className={cx('tpl-r w-full object-cover', i === 0 && data.content.gallery.length % 2 === 1 ? 'col-span-2 aspect-[2/1] sm:col-span-1 sm:aspect-square' : 'aspect-square')} />
+              <img key={i} src={g.medium} alt="" loading="lazy" className={cx('tpl-r w-full object-cover', i === 0 ? galleryGrid.first : galleryGrid.rest)} />
             ))}
           </div>
         </Section>
@@ -558,8 +590,8 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
                 </ul>
               ) : (
                 <ul className="grid gap-3 md:grid-cols-2">
-                  {list.map((s) => (
-                    <li key={s.id} className="tpl-card flex items-start gap-4 p-5">
+                  {list.map((s, i) => (
+                    <li key={s.id} className={cx('tpl-card flex items-start gap-4 p-5', list.length % 2 === 1 && i === list.length - 1 && 'md:col-span-2')}>
                       {s.photo && <img src={s.photo.thumb} alt="" loading="lazy" className="tpl-r-sm size-16 flex-none object-cover" />}
                       <div className="min-w-0 flex-1">
                         <div className="font-semibold">{s.name}</div>
@@ -583,7 +615,14 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
     resources: (num) =>
       data.resources?.length ? (
         <Section key="resources" id="resources" title={t('resourcesTitle')} num={num} center={centerTitles}>
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="public-resources">
+          <ul
+            className={cx(
+              'grid gap-5',
+              resourceGroups.length === 1 ? 'max-w-xl' : resourceGroups.length === 2 || resourceGroups.length === 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3',
+              resourceGroups.length === 1 && centerTitles && 'mx-auto',
+            )}
+            data-testid="public-resources"
+          >
             {resourceGroups.map(({ r, count, name }) => {
               const tariffs = data.services.filter((s) => r.serviceIds.includes(s.id));
               return (
@@ -624,48 +663,79 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
           num={num}
           center={centerTitles}
         >
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {data.specialists.map((s) => (
-              <li key={s.id} className="tpl-card flex flex-col items-center p-5 text-center">
-                <span className="tpl-avatar tpl-avatar-tall mb-3 size-24 overflow-hidden text-3xl">
-                  {s.photo ? <img src={s.photo.medium} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="tpl-heading">{s.name.slice(0, 1)}</span>}
-                </span>
-                <div className="font-semibold">{s.name}</div>
-                {s.specialization && <div className="tpl-muted text-sm">{s.specialization}</div>}
-                {s.description && <p className="tpl-muted mt-2 line-clamp-3 text-xs">{s.description}</p>}
-                {data.availability.bookingEnabled && (
-                  <Link
-                    href={preview ? '#' : `${bookHref}?specialist=${s.id}`}
-                    onClick={onBookClick}
-                    className="tpl-chip tpl-pill mt-3 inline-flex min-h-11 items-center px-4 text-xs font-semibold whitespace-nowrap sm:min-h-9"
-                    data-testid="book-specialist"
-                  >
-                    {t('bookThis')}
-                  </Link>
-                )}
-              </li>
-            ))}
+          {/* Сетка по числу мастеров: 1 — горизонтальная карточка, 2–4 — столько же колонок, без пустых мест */}
+          <ul className={cx('grid gap-4', SPEC_GRID[Math.min(data.specialists.length, 5)], centerTitles && 'mx-auto')}>
+            {data.specialists.map((s, i) => {
+              const count = data.specialists.length;
+              const solo = count === 1;
+              // Нечётный последний мастер на мобиле (2 колонки) — во всю ширину, горизонтально, без пустой ячейки рядом.
+              const lastWide = count > 1 && count % 2 === 1 && i === count - 1;
+              return (
+                <li
+                  key={s.id}
+                  className={cx(
+                    'tpl-card flex p-5',
+                    solo
+                      ? 'items-center gap-5 text-left sm:p-6'
+                      : lastWide
+                        ? 'col-span-2 items-center gap-5 text-left sm:col-span-1 sm:flex-col sm:gap-0 sm:text-center'
+                        : 'flex-col items-center text-center',
+                  )}
+                >
+                  <span className={cx('tpl-avatar tpl-avatar-tall size-24 flex-none overflow-hidden text-3xl', !solo && (lastWide ? 'sm:mb-3' : 'mb-3'))}>
+                    {s.photo ? <img src={s.photo.medium} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="tpl-heading">{s.name.slice(0, 1)}</span>}
+                  </span>
+                  <div className={cx('flex min-w-0 flex-col', solo ? 'items-start' : lastWide ? 'items-start sm:items-center' : 'items-center')}>
+                    <div className="font-semibold">{s.name}</div>
+                    {s.specialization && <div className="tpl-muted text-sm">{s.specialization}</div>}
+                    {s.description && <p className="tpl-muted mt-2 line-clamp-3 text-xs">{s.description}</p>}
+                    {data.availability.bookingEnabled && (
+                      <Link
+                        href={preview ? '#' : `${bookHref}?specialist=${s.id}`}
+                        onClick={onBookClick}
+                        className="tpl-chip tpl-pill mt-3 inline-flex min-h-11 items-center px-4 text-xs font-semibold whitespace-nowrap sm:min-h-9"
+                        data-testid="book-specialist"
+                      >
+                        {t('bookThis')}
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </Section>
       ) : null,
     promotions: (num) =>
       data.promotions.length ? (
         <Section key="promotions" id="promotions" title={t('promotions')} num={num} center={centerTitles}>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {data.promotions.map((p) => (
-              <li key={p.id} className="tpl-card tpl-accent-bar p-5 sm:p-6">
-                <div className="tpl-heading tpl-accent text-4xl">−{p.discountType === 'percent' ? `${p.discountValue}%` : money(p.discountValue)}</div>
-                <div className="mt-2 font-semibold">{p.name}</div>
-                {p.description && <p className="tpl-muted mt-1 text-sm">{p.description}</p>}
-                {p.code && (
-                  <p className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-                    <span className="tpl-label">{t('promoCode')}</span>
-                    <code className="tpl-dashed tpl-r-sm px-2.5 py-1 font-mono font-semibold tracking-wider">{p.code}</code>
-                  </p>
-                )}
-                {p.endsAt && <p className="tpl-label mt-3">{t('until')} {shortDate(p.endsAt, lang)}</p>}
-              </li>
-            ))}
+          {/* Одна акция — широкий «купон» в строку (скидка · условия · промокод), несколько — сетка по числу */}
+          <ul className={cx('grid gap-4', data.promotions.length > 1 && 'sm:grid-cols-2', data.promotions.length > 2 && data.promotions.length !== 4 && 'lg:grid-cols-3')}>
+            {data.promotions.map((p) => {
+              const wide = data.promotions.length === 1;
+              return (
+                <li key={p.id} className={cx('tpl-card tpl-accent-bar p-5 sm:p-6', wide && 'sm:flex sm:items-center sm:gap-10 sm:px-8 sm:py-7')}>
+                  <div className={cx('tpl-heading tpl-accent text-4xl whitespace-nowrap', wide && 'sm:shrink-0 sm:text-6xl')}>
+                    −{p.discountType === 'percent' ? `${p.discountValue}%` : money(p.discountValue)}
+                  </div>
+                  <div className={cx(wide && 'sm:min-w-0 sm:flex-1')}>
+                    <div className={cx('mt-2 font-semibold', wide && 'sm:mt-0 sm:text-lg')}>{p.name}</div>
+                    {p.description && <p className="tpl-muted mt-1 text-sm">{p.description}</p>}
+                  </div>
+                  {(p.code || p.endsAt) && (
+                    <div className={cx(wide && 'tpl-border sm:flex sm:shrink-0 sm:flex-col sm:justify-center sm:self-stretch sm:border-l sm:border-dashed sm:pl-8')}>
+                      {p.code && (
+                        <p className={cx('mt-4 flex flex-wrap items-center gap-2 text-sm', wide && 'sm:mt-0')}>
+                          <span className="tpl-label">{t('promoCode')}</span>
+                          <code className="tpl-dashed tpl-r-sm px-2.5 py-1 font-mono font-semibold tracking-wider">{p.code}</code>
+                        </p>
+                      )}
+                      {p.endsAt && <p className="tpl-label mt-3">{t('until')} {shortDate(p.endsAt, lang)}</p>}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Section>
       ) : null,
@@ -681,9 +751,15 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
           </div>
         )}
         {data.reviews.items.length === 0 ? (
-          <p className={cx('tpl-muted text-lg', centerTitles && 'text-center')}>{t('noReviews')}</p>
+          // Пусто — одна строка справочной плотности: пустой контур звезды и пояснение (без воздушной полосы).
+          <p className={cx('tpl-muted flex items-center gap-3 text-base', centerTitles && 'justify-center')}>
+            <span className="tpl-border tpl-pill grid size-10 flex-none place-items-center border border-dashed" aria-hidden>
+              <Star className="size-4" strokeWidth={1.75} />
+            </span>
+            {t('noReviews')}
+          </p>
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className={cx('grid gap-4', data.reviews.items.length > 1 ? 'md:grid-cols-2' : 'max-w-3xl', data.reviews.items.length === 1 && centerTitles && 'mx-auto')}>
             {data.reviews.items.map((r) => (
               <li key={r.id} className="tpl-card p-5 sm:p-6">
                 <Stars value={r.rating} />
@@ -726,13 +802,16 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
   let n = 0;
   const numFor = () => (layout === 'minimal' ? String(++n).padStart(2, '0') : undefined);
 
-  // Две «воздушные» секции подряд не ставим: вторая становится основной (порядок секций не меняется).
-  const AIR = new Set(['about', 'reviews']);
+  // Плотность по содержимому: «о нас» и отзывы воздушные, только когда им есть что заполнить; короткое «о нас» —
+  // основная (крупный текст), пустые отзывы — справочная строка. Две «воздушные» подряд не ставим: вторая — основная.
+  const natural = (id: string): Density =>
+    id === 'about' ? (shortAbout ? 'main' : 'air') : id === 'reviews' ? (data.reviews.items.length ? 'air' : 'ref') : 'main';
   const renderBlock = (b: Block, i: number): ReactNode => {
     if (b.kind === 'one') {
       if (b.id === 'hero') return hero();
       const prev = blocks[i - 1];
-      const density: Density = AIR.has(b.id) && !(prev?.kind === 'one' && AIR.has(prev.id)) ? 'air' : 'main';
+      const own = natural(b.id);
+      const density: Density = own === 'air' && prev?.kind === 'one' && natural(prev.id) === 'air' ? 'main' : own;
       return sections[b.id]?.(numFor(), density);
     }
     if (b.ids.length === 1) {
@@ -836,9 +915,11 @@ export function PublicPageView({ data, preview = false, device }: { data: Public
         </div>
       )}
 
-      <main className={cx(floating && 'pb-24')}>{blocks.map(renderBlock)}</main>
+      <main>{blocks.map(renderBlock)}</main>
 
-      <footer className="tpl-muted tpl-border border-t px-4 pt-8 pb-10 text-center text-xs">
+      {/* Запас под плавающую кнопку — внутри подвала (а не пустой полосой перед ним): на мобиле полоса во всю ширину,
+          на десктопе таблетка «floating» справа не перекрывает центрированный подвал, запас нужен только для «bottom». */}
+      <footer className={cx('tpl-muted tpl-border border-t px-4 pt-8 text-center text-xs', !floating ? 'pb-10' : pos === 'bottom' ? 'pb-28' : 'pb-28 md:pb-10')}>
         <div className="font-medium">{data.branch.organizationName}</div>
         <Link href="/" className="mt-2 inline-flex items-center gap-1.5 opacity-80 transition-opacity duration-(--dur-1) hover:opacity-100">
           <BrandMark size={16} tone="mono" />

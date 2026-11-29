@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
@@ -140,9 +141,16 @@ export default function ServicesPage() {
         <Card title={t('category')} className="mt-4">
           <div className="mb-3 flex flex-wrap gap-2">
             {(categories.data ?? []).map((c) => (
-              <span key={c.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-sm">
+              <span key={c.id} className="inline-flex h-8 items-center gap-0.5 rounded-sm border border-line bg-paper-2 pl-3 text-sm text-ink">
                 {c.name}
-                <button aria-label="delete" className="text-ink-3 hover:text-danger" onClick={async () => { await api(apiPath`${base}/service-categories/${c.id}`, { method: 'DELETE' }); await categories.reload(); }}>×</button>
+                <button
+                  type="button"
+                  aria-label="delete"
+                  className="focus-ring relative grid size-8 place-items-center rounded-sm text-ink-3 transition-colors duration-(--dur-1) hover:bg-danger-tint hover:text-danger max-sm:after:absolute max-sm:after:-inset-1.5"
+                  onClick={async () => { await api(apiPath`${base}/service-categories/${c.id}`, { method: 'DELETE' }); await categories.reload(); }}
+                >
+                  <X className="size-3.5" strokeWidth={2} aria-hidden />
+                </button>
               </span>
             ))}
           </div>

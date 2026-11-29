@@ -158,10 +158,12 @@ export default function Home() {
             <p className="mono-label mb-6 text-ink-3">Пример дня</p>
             <ol className="relative">
               {DAY.map(([time, situation, Icon, feature, text], i) => (
-                <li key={feature} className="reveal-x grid grid-cols-[4.5rem_1fr] gap-x-4 sm:grid-cols-[5.5rem_1fr] sm:gap-x-6">
-                  <span className="mono-time pt-0.5 text-right text-sm whitespace-nowrap text-ink-2 sm:text-base">{time}</span>
+                <li key={feature} className="reveal-x grid sm:grid-cols-[5.5rem_1fr] sm:gap-x-6">
+                  {/* На телефоне колонка времени съедала ширину — время уходит меткой над заголовком */}
+                  <span className="mono-time hidden pt-0.5 text-right text-base whitespace-nowrap text-ink-2 sm:block">{time}</span>
                   <div className={`relative border-l border-line-strong pl-6 sm:pl-8 ${i === DAY.length - 1 ? 'pb-0' : 'pb-10 sm:pb-12'}`}>
                     <span aria-hidden className="absolute top-2 -left-[5px] size-2.5 rounded-full border-2 border-paper bg-ink" />
+                    <span className="mono-time mb-1 block text-sm whitespace-nowrap text-ink-2 sm:hidden">{time}</span>
                     <h3 className="text-lg leading-snug font-semibold text-ink sm:text-xl">{situation}</h3>
                     <p className="mt-2 flex items-center gap-2 text-ink-2">
                       <Icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
@@ -212,7 +214,7 @@ export default function Home() {
 
       {/* 5. Как начать: справочная плотность, шаги — деления шкалы (на телефоне шкала вертикальная) */}
       <section className="mx-auto max-w-site px-5 py-8 sm:px-8 sm:py-10 lg:py-14">
-        <p className="mono-label text-ink-3">Подключение</p>
+        <p className="mono-label text-ink-3">4 шага</p>
         <h2 className="mt-2 text-xl font-semibold text-ink">Как начать</h2>
         <ol className="mt-8 lg:grid lg:grid-cols-4">
           {STEPS.map(([title, text], i) => (

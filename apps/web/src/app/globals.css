@@ -1169,9 +1169,22 @@
   bottom: -1px;
   border-width: 0 2px 2px 0;
 }
-/* warm и luxe: первая фотография галереи — окно-арка */
+/* warm и luxe: первая фотография галереи — окно-арка. Радиусы в процентах (полуокружность по ширине), а не 999px:
+   иначе браузер пропорционально ужимает все углы и нижние скругления становятся прямыми. */
 .tpl:is(.tpl-layout-warm, .tpl-layout-luxe) .tpl-gallery > :first-child {
-  border-radius: 999px 999px var(--tpl-radius) var(--tpl-radius);
+  border-radius: 50% 50% var(--tpl-radius) var(--tpl-radius) / min(50%, 12rem) min(50%, 12rem) var(--tpl-radius) var(--tpl-radius);
+}
+/* modern: «плашка-смещение» из hero повторяется на карточках — сплошная тинт-плашка вместо мягкой серой тени,
+   счётчик у заголовка секции — таблетка на той же плашке */
+.tpl-layout-modern.tpl-cards-shadow .tpl-card {
+  box-shadow: 6px 6px 0 var(--tpl-tint-strong);
+}
+.tpl-layout-modern .tpl-count {
+  align-self: center;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--tpl-tint-strong);
+  color: var(--tpl-primary-ink);
 }
 /* luxe: высокая арка 3:4 у мастеров */
 .tpl-layout-luxe .tpl-avatar.tpl-avatar-tall {

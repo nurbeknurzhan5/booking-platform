@@ -14,16 +14,16 @@ import { addDays, localISODate, money, timeOnly, zonedStartOfDay } from '@/lib/f
 import { apiPath } from '@/lib/api-path';
 
 /** Колонка «ведомости»: mono-метка, крупное число Literata, сумма под ним. */
-function LedgerCell({ label, value, hint, loading, className }: { label: string; value: ReactNode; hint?: ReactNode; loading: boolean; className?: string }) {
+function LedgerCell({ label, value, hint, loading, className, small }: { label: string; value: ReactNode; hint?: ReactNode; loading: boolean; className?: string; small?: boolean }) {
   return (
-    <div className={cx('min-w-0 p-4 sm:p-6', className)}>
+    <div className={cx('min-w-0 px-3 py-4 max-xs:px-2 sm:p-6', className)}>
       <p className="mono-label text-ink-3">{label}</p>
       {loading ? (
         <Skeleton className="mt-3 h-8 w-20 sm:h-11" />
       ) : (
-        <p className="mt-2 font-display-tight text-3xl leading-none tabular-nums whitespace-nowrap text-ink sm:text-5xl">{value}</p>
+        <p className={cx('mt-2 font-display-tight leading-none tabular-nums whitespace-nowrap text-ink sm:text-5xl', small ? 'pt-3.5 text-base max-xs:text-xs sm:pt-0' : 'text-3xl')}>{value}</p>
       )}
-      {hint !== undefined && <p className="money mt-2 text-sm text-ink-2">{loading ? <Skeleton className="h-3.5 w-16" /> : hint}</p>}
+      {hint !== undefined && <p className="money mt-2 text-sm text-ink-2 max-xs:text-xs">{loading ? <Skeleton className="h-3.5 w-16" /> : hint}</p>}
     </div>
   );
 }
@@ -169,15 +169,16 @@ export default function OverviewPage() {
       )}
       {branch && (
         <div className="space-y-6">
-          {/* Ведомость: одна карточка, колонки через линии. На телефоне «Сегодня | Завтра» в строку, выручка — под ними. */}
-          <section aria-label={t('overview')} className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-surface sm:grid-cols-3">
+          {/* Ведомость: одна карточка, три колонки через линии (§7.5), и на телефоне тоже; сумма на телефоне мелко. */}
+          <section aria-label={t('overview')} className="grid grid-cols-3 overflow-hidden rounded-xl border border-line bg-surface">
             <LedgerCell label={t('today')} value={byDay(today).length} hint={money(revenue(today))} loading={pending} />
             <LedgerCell label={t('tomorrow')} value={byDay(tomorrow).length} hint={money(revenue(tomorrow))} loading={pending} className="border-l border-line" />
             <LedgerCell
               label={t('revenueTwoDays')}
               value={<span className="money">{money(revenue(today) + revenue(tomorrow))}</span>}
               loading={pending}
-              className="col-span-2 border-t border-line sm:col-span-1 sm:border-t-0 sm:border-l"
+              small
+              className="border-l border-line"
             />
           </section>
 

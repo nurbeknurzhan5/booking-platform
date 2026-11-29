@@ -520,9 +520,15 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
               </div>
             </div>
             <Summary />
+            {/* Почему кнопка не нажимается — строкой над ней, пока не отмечено обязательное согласие */}
+            {!consentPd && (
+              <p id="consent-hint" className="tpl-muted mt-4 text-sm">
+                {t('consentRequired')}
+              </p>
+            )}
             <div className="mt-4 flex gap-2">
               {backBtn(() => setStep('select'))}
-              <button type="submit" disabled={busy || !consentPd} className="tpl-btn tpl-r h-12 flex-1 px-4 font-semibold" data-testid="get-code">{t('getLink')}</button>
+              <button type="submit" disabled={busy || !consentPd} aria-describedby={!consentPd ? 'consent-hint' : undefined} className="tpl-btn tpl-r h-12 flex-1 px-4 font-semibold" data-testid="get-code">{t('getLink')}</button>
             </div>
           </form>
         )}

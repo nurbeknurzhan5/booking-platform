@@ -1,7 +1,7 @@
 'use client';
 
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Inbox, Info, Star, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useT } from '@/lib/i18n-dashboard';
 
@@ -434,8 +434,25 @@ export function PageHeader({ title, actions, subtitle, eyebrow }: { title: React
  */
 export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: boolean }) {
   const { t } = useT();
+  // Широкая таблица на телефоне: правый край растворяется, пока справа есть ещё колонки (подсказка прокрутки).
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+    };
+  }, []);
   return (
-    <div className="-mx-3 min-w-0 overflow-x-auto">
+    <div ref={ref} className={cx('-mx-3 min-w-0 overflow-x-auto', more && 'fade-r')}>
       <table className="min-w-full text-sm">
         <thead>
           <tr className="border-b border-line-strong text-left">

@@ -85,8 +85,13 @@ function Ribbon({ children, contentKey, label, prevLabel, nextLabel, hint, testI
         </button>
       )}
       {hint && edges.r && (
-        <span className="tpl-muted pointer-events-none absolute top-1/2 right-0 -translate-y-1/2" aria-hidden>
-          <ChevronRight className="size-5" strokeWidth={1.75} />
+        // Шеврон на плашке цвета поверхности: не ложится поверх числа крайней даты
+        <span
+          className="tpl-surface tpl-border tpl-muted pointer-events-none absolute top-1/2 right-0 grid size-8 -translate-y-1/2 place-items-center rounded-full border"
+          style={{ boxShadow: '0 4px 14px -6px var(--tpl-shadow)' }}
+          aria-hidden
+        >
+          <ChevronRight className="size-4" strokeWidth={1.75} />
         </span>
       )}
     </div>
@@ -362,7 +367,7 @@ export function BookingSelect({
                     </span>
                     {/* «Любой свободный специалист» — до трёх строк без многоточия; имена мастеров — две */}
                     <span className={cx('leading-tight font-semibold text-balance', x.id ? 'line-clamp-2' : 'line-clamp-3')}>{x.name}</span>
-                    {x.specialization && <span className="tpl-muted line-clamp-1 text-xs">{x.specialization}</span>}
+                    {x.specialization && <span className="tpl-muted line-clamp-2 text-xs leading-snug break-words">{x.specialization}</span>}
                     {selected.length > 0 && count !== undefined && (
                       <span className={cx('tpl-label tpl-pill mt-auto px-2 py-0.5', count > 0 && 'tpl-chip tpl-label-primary')} data-testid={`spcount-${x.id ?? 'any'}`}>
                         {count > 0 ? `${count} ${t('windows')}` : t('noWindows')}

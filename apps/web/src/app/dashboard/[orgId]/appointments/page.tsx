@@ -76,24 +76,25 @@ export default function AppointmentsPage() {
     <div className="relative">
       <div ref={scroller} onScroll={updateMore} className={cx('snap-x scroll-pl-14 overflow-x-auto overscroll-x-contain', more && 'fade-r')}>
         <div className="cal-cols relative grid w-max min-w-full" style={{ gridTemplateColumns: `3.5rem repeat(${Math.max(columns.length, 1)}, minmax(var(--cal-col), 1fr))` }}>
-          <div className="sticky left-0 z-20 border-b border-line-strong bg-surface" style={{ gridRow: 1 }} />
-          {columns.map((c) => (
-            <div key={c.id ?? 'none'} className="flex min-w-0 snap-start items-center gap-2 border-b border-l border-line-strong border-l-line px-3 py-2.5" style={{ gridRow: 1 }}>
+          <div className="sticky left-0 z-20 border-b border-line-strong bg-surface" style={{ gridRow: 1, gridColumn: 1 }} />
+          {columns.map((c, ci) => (
+            <div key={c.id ?? 'none'} className="flex min-w-0 snap-start items-center gap-2 border-b border-l border-line-strong border-l-line px-3 py-2.5" style={{ gridRow: 1, gridColumn: ci + 2 }}>
               <ArchMonogram name={c.name} size="sm" />
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{c.name}</span>
               <span className="mono-time text-xs text-ink-3">{items.filter((a) => a.items.some((i) => (i.specialistId ?? null) === c.id)).length}</span>
             </div>
           ))}
-          {/* Колонка часов липкая: при листании колонок время остаётся слева */}
-          <div className="sticky left-0 z-20 bg-surface" style={{ gridRow: 2, height: HOURS * PX }}>
+          {/* Колонка часов липкая: при листании колонок время остаётся слева. Колонки заданы явно (gridColumn):
+              иначе линия «сейчас» (1 / -1 в той же строке) выталкивает их в неявные столбцы нулевой ширины. */}
+          <div className="sticky left-0 z-20 bg-surface" style={{ gridRow: 2, gridColumn: 1, height: HOURS * PX }}>
             {Array.from({ length: HOURS }, (_, i) => (
               <div key={i} className="mono-label absolute right-2 text-ink-3" style={{ top: i * PX + 4 }}>
                 {String(HOUR_START + i).padStart(2, '0')}:00
               </div>
             ))}
           </div>
-          {columns.map((c) => (
-            <div key={c.id ?? 'none'} className="relative border-l border-line" style={{ gridRow: 2, height: HOURS * PX }}>
+          {columns.map((c, ci) => (
+            <div key={c.id ?? 'none'} className="relative border-l border-line" style={{ gridRow: 2, gridColumn: ci + 2, height: HOURS * PX }}>
               {Array.from({ length: HOURS }, (_, i) => (
                 <div key={i} aria-hidden>
                   {i > 0 && <div className="absolute inset-x-0 border-t border-line" style={{ top: i * PX }} />}
@@ -131,7 +132,7 @@ export default function AppointmentsPage() {
           ))}
           {/* «Сейчас»: шафрановая линия через все колонки, время — на плашке у колонки часов */}
           {showNow && (
-            <div aria-hidden className="pointer-events-none relative z-30 h-0 self-start" style={{ gridColumn: '1 / -1', gridRow: 2, marginTop: nowTop }}>
+            <div aria-hidden data-testid="cal-now" className="pointer-events-none relative z-30 h-0 self-start" style={{ gridColumn: '1 / -1', gridRow: 2, marginTop: nowTop }}>
               <div className="absolute inset-x-0 h-0.5 -translate-y-1/2 bg-saffron" />
               <div className="absolute left-14 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-saffron" />
               <span className="mono-label sticky left-0 inline-block -translate-y-1/2 rounded-xs bg-saffron px-1.5 text-ink">{now?.label}</span>
