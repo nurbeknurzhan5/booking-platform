@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
-import { Card, Input, PageHeader, Spinner, Table, Td } from '@/components/ui';
+import { Card, Input, PageHeader, SkeletonRows, Table, Td } from '@/components/ui';
 import { apiPath, apiQuery } from '@/lib/api-path';
 
 interface Row {
@@ -27,7 +27,7 @@ export default function AuditPage() {
       <PageHeader title={t('audit')} />
       <Card>
         <Input value={action} onChange={(e) => setAction(e.target.value)} placeholder="action prefix (organization., subscription., auth.)" className="mb-3 max-w-sm" />
-        {loading ? <Spinner /> : (
+        {loading ? <SkeletonRows /> : (
           <Table head={[t('date'), t('actions'), 'entity', 'actor', 'IP']} empty={!data?.length}>
             {(data ?? []).map((r) => (
               <tr key={r.id}>

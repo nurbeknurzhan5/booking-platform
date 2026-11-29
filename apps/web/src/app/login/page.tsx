@@ -70,12 +70,14 @@ function LoginForm() {
     <main className="grid min-h-dvh bg-paper text-ink lg:grid-cols-2">
       <div className="flex min-w-0 flex-col px-5 pt-4 pb-6 sm:px-10 lg:px-14">
         <div className="flex items-center justify-between gap-3">
-          <Link href="/" aria-label="Онлайн-запись" className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
+          <Link href="/" aria-label={t('brandHome')} className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
             <Wordmark markSize={28} />
           </Link>
           <button
             type="button"
             onClick={() => setLang(lang === 'ru' ? 'kk' : 'ru')}
+            aria-label={lang === 'ru' ? 'Қазақша' : 'Русский'}
+            lang={lang === 'ru' ? 'kk' : 'ru'}
             className="focus-ring mono-label inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-ink-2 transition-colors duration-(--dur-1) hover:bg-paper-2 hover:text-ink active:bg-line"
           >
             {lang === 'ru' ? 'kk' : 'ru'}

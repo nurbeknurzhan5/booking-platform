@@ -5,7 +5,8 @@ import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Input, PageHeader, Spinner, statusTone } from '@/components/ui';
+import { Star } from 'lucide-react';
+import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, Spinner, Stars, statusTone } from '@/components/ui';
 import { apiPath } from '@/lib/api-path';
 
 interface Review {
@@ -33,12 +34,12 @@ export default function ReviewsPage() {
       <Alert>{error}</Alert>
       {list.loading ? <Spinner /> : (
         <div className="space-y-3">
-          {(list.data ?? []).length === 0 && <Card><p className="text-sm text-slate-500">{t('empty')}</p></Card>}
+          {(list.data ?? []).length === 0 && <Card><EmptyState icon={Star} title={t('empty')} className="py-8" /></Card>}
           {(list.data ?? []).map((r) => (
             <Card key={r.id}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <div className="text-amber-500">{'★'.repeat(r.rating)}<span className="text-slate-200">{'★'.repeat(5 - r.rating)}</span></div>
+                  <Stars value={r.rating} />
                   <p className="mt-1">{r.text ?? '—'}</p>
                   <p className="mt-1 text-xs text-slate-500">{r.authorName} · {new Date(r.createdAt).toLocaleDateString('ru-RU')} · {r.appointment.items.map((i) => i.serviceNameSnapshot).join(', ')}</p>
                 </div>

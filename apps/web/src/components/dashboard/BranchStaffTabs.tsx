@@ -5,7 +5,7 @@ import { useOrg } from './OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Select, Spinner, Table, Td, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Select, SkeletonRows, Table, Td, Textarea } from '@/components/ui';
 import { ImageUpload } from './ImageUpload';
 import { apiPath } from '@/lib/api-path';
 
@@ -79,7 +79,7 @@ export function SpecialistsTab({ branchId }: { branchId: string }) {
 
   return (
     <Card actions={canEdit && <Button size="sm" onClick={() => setEdit({ name: '', services: [] })}>+ {t('add')}</Button>}>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <SkeletonRows /> : (
         <Table head={[t('personName'), t('specialization'), t('services'), t('status')]} empty={!list.data?.length}>
           {(list.data ?? []).map((s) => (
             <tr key={s.id} className={canEdit ? 'cursor-pointer hover:bg-slate-50' : ''} onClick={() => canEdit && setEdit(s)}>
@@ -148,7 +148,7 @@ export function ResourcesTab({ branchId }: { branchId: string }) {
 
   return (
     <Card actions={canEdit && <Button size="sm" onClick={() => setEdit({ name: '', type: 'cabinet', serviceIds: [] })}>+ {t('add')}</Button>}>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <SkeletonRows /> : (
         <Table head={[t('name'), t('type'), t('services'), t('status')]} empty={!list.data?.length}>
           {(list.data ?? []).map((r) => (
             <tr key={r.id} className={canEdit ? 'cursor-pointer hover:bg-slate-50' : ''} onClick={() => canEdit && setEdit({ ...r, serviceIds: r.services.map((s) => s.serviceId) })}>

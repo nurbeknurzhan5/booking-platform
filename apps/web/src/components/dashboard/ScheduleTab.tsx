@@ -5,6 +5,7 @@ import { useOrg } from './OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
+import { X } from 'lucide-react';
 import { Alert, Button, Card, Field, Input, Select, Spinner } from '@/components/ui';
 import { weekdayName } from '@/lib/format';
 import { apiPath, apiQuery } from '@/lib/api-path';
@@ -43,18 +44,26 @@ export function ScheduleTab({ branchId }: { branchId: string }) {
   }, [sched.data]);
 
   const setDay = (wd: number, patch: Partial<Day>) => setDays(days.map((d) => (d.weekday === wd ? { ...d, ...patch } : d)));
-  const owners = [
-    { id: '', name: `🏢 ${t('branch')}` },
-    ...(specialists.data ?? []).map((s) => ({ id: s.resourceId, name: `👤 ${s.name}` })),
-    ...(resources.data ?? []).map((r) => ({ id: r.id, name: `📦 ${r.name}` })),
-  ];
+  // Владельцы расписания: филиал, затем группы «Специалисты» и «Ресурсы» (вместо эмодзи-префиксов)
+  const specOwners = (specialists.data ?? []).map((s) => ({ id: s.resourceId, name: s.name }));
+  const resOwners = (resources.data ?? []).map((r) => ({ id: r.id, name: r.name }));
 
   return (
     <div className="space-y-4">
       <Card>
         <Field label={t('schedule')} className="mb-4 max-w-sm">
           <Select value={resourceId} onChange={(e) => setResourceId(e.target.value)}>
-            {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            <option value="">{t('branch')}</option>
+            {specOwners.length > 0 && (
+              <optgroup label={t('specialists')}>
+                {specOwners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </optgroup>
+            )}
+            {resOwners.length > 0 && (
+              <optgroup label={t('resources')}>
+                {resOwners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </optgroup>
+            )}
           </Select>
         </Field>
         {sched.loading ? <Spinner /> : (
@@ -67,12 +76,21 @@ export function ScheduleTab({ branchId }: { branchId: string }) {
                 <div key={d.weekday} className="grid items-center gap-2 py-2 sm:grid-cols-[140px_1fr_1fr]">
                   <span className="text-sm font-medium capitalize">{weekdayName(d.weekday, lang)}</span>
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    {d.intervals.length === 0 && <span className="text-slate-400">{t('dayOff')}</span>}
+                    {d.intervals.length === 0 && <span className="text-ink-3">{t('dayOff')}</span>}
                     {d.intervals.map((iv, i) => (
-                      <span key={i} className="flex items-center gap-1">
-                        <Input type="time" value={iv.start} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { intervals: d.intervals.map((x, k) => (k === i ? { ...x, start: e.target.value } : x)) })} className="w-28" />–
-                        <Input type="time" value={iv.end} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { intervals: d.intervals.map((x, k) => (k === i ? { ...x, end: e.target.value } : x)) })} className="w-28" />
-                        {canEdit && <button className="text-slate-400 hover:text-rose-600" onClick={() => setDay(d.weekday, { intervals: d.intervals.filter((_, k) => k !== i) })}>×</button>}
+                      <span key={i} className="flex flex-wrap items-center gap-1">
+                        <Input type="time" value={iv.start} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { intervals: d.intervals.map((x, k) => (k === i ? { ...x, start: e.target.value } : x)) })} className="mono-time w-36" />–
+                        <Input type="time" value={iv.end} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { intervals: d.intervals.map((x, k) => (k === i ? { ...x, end: e.target.value } : x)) })} className="mono-time w-36" />
+                        {canEdit && (
+                          <button
+                            type="button"
+                            aria-label={t('delete')}
+                            className="focus-ring inline-flex size-9 items-center justify-center rounded-lg text-ink-3 transition-colors duration-(--dur-1) hover:bg-danger-tint hover:text-danger"
+                            onClick={() => setDay(d.weekday, { intervals: d.intervals.filter((_, k) => k !== i) })}
+                          >
+                            <X className="size-4" strokeWidth={1.75} aria-hidden />
+                          </button>
+                        )}
                       </span>
                     ))}
                     {canEdit && <Button size="sm" variant="ghost" aria-label={t('addInterval')} title={t('addInterval')} data-testid={`add-interval-${d.weekday}`} onClick={() => setDay(d.weekday, { intervals: [...d.intervals, { start: '10:00', end: '20:00' }] })}>+</Button>}
@@ -80,10 +98,10 @@ export function ScheduleTab({ branchId }: { branchId: string }) {
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="text-xs text-slate-500">{t('breaks')}:</span>
                     {d.breaks.map((iv, i) => (
-                      <span key={i} className="flex items-center gap-1">
-                        <Input type="time" value={iv.start} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { breaks: d.breaks.map((x, k) => (k === i ? { ...x, start: e.target.value } : x)) })} className="w-28" />–
-                        <Input type="time" value={iv.end} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { breaks: d.breaks.map((x, k) => (k === i ? { ...x, end: e.target.value } : x)) })} className="w-28" />
-                        {canEdit && <button className="text-slate-400 hover:text-rose-600" onClick={() => setDay(d.weekday, { breaks: d.breaks.filter((_, k) => k !== i) })}>×</button>}
+                      <span key={i} className="flex flex-wrap items-center gap-1">
+                        <Input type="time" value={iv.start} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { breaks: d.breaks.map((x, k) => (k === i ? { ...x, start: e.target.value } : x)) })} className="mono-time w-36" />–
+                        <Input type="time" value={iv.end} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { breaks: d.breaks.map((x, k) => (k === i ? { ...x, end: e.target.value } : x)) })} className="mono-time w-36" />
+                        {canEdit && <button className="text-ink-3 hover:text-danger" onClick={() => setDay(d.weekday, { breaks: d.breaks.filter((_, k) => k !== i) })}>×</button>}
                       </span>
                     ))}
                     {canEdit && <Button size="sm" variant="ghost" aria-label={t('addBreak')} title={t('addBreak')} onClick={() => setDay(d.weekday, { breaks: [...d.breaks, { start: '13:00', end: '14:00' }] })}>+</Button>}
@@ -144,7 +162,7 @@ export function ScheduleTab({ branchId }: { branchId: string }) {
                 {e.dateFrom}{e.dateTo !== e.dateFrom ? ` — ${e.dateTo}` : ''} · {e.kind === 'closed' ? t('closedDay') : `${t('customHours')}: ${e.intervals.map((i) => `${i.start}–${i.end}`).join(', ')}`}
                 {e.reason ? ` · ${e.reason}` : ''}
               </span>
-              {canEdit && <button className="text-rose-600" onClick={async () => { await api(apiPath`${base}/branches/${branchId}/schedule/exceptions/${e.id}`, { method: 'DELETE' }); await sched.reload(); }}>{t('delete')}</button>}
+              {canEdit && <button className="text-danger" onClick={async () => { await api(apiPath`${base}/branches/${branchId}/schedule/exceptions/${e.id}`, { method: 'DELETE' }); await sched.reload(); }}>{t('delete')}</button>}
             </li>
           ))}
         </ul>

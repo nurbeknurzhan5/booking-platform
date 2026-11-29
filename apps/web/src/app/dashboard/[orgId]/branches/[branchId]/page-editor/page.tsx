@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
@@ -212,7 +213,7 @@ export default function PageEditor() {
                   <div className="flex gap-2">
                     <Button size="sm" variant="secondary" onClick={() => setPreviewTpl(x.id)}>{t('preview')}</Button>
                     <Button size="sm" onClick={() => setD({ ...d, templateId: x.id, colorScheme: x.config.colorSchemes[0]!.key, bookingButtonPosition: x.config.bookingButtonPositions.includes(d.bookingButtonPosition) ? d.bookingButtonPosition : x.config.bookingButtonPositions[0]! })} disabled={x.id === d.templateId} data-testid={`template-${x.key}`}>
-                      {x.id === d.templateId ? '✓' : t('edit')}
+                      {x.id === d.templateId ? <Check className="size-4" strokeWidth={2} aria-label={t('themeCurrent')} /> : t('edit')}
                     </Button>
                   </div>
                 </div>
@@ -240,7 +241,7 @@ export default function PageEditor() {
               <Button size="sm" variant={device === 'mobile' ? 'primary' : 'secondary'} onClick={() => setDevice('mobile')}>{t('mobile')}</Button>
               <Button size="sm" variant={device === 'desktop' ? 'primary' : 'secondary'} onClick={() => setDevice('desktop')}>{t('desktop')}</Button>
             </div>
-            <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-inner">
+            <div className="overflow-hidden rounded-xl border border-slate-300 bg-surface shadow-inner">
               <iframe key={`${previewTpl}-${device}`} title="preview" src={previewUrl(previewTpl ?? d.templateId)} className={device === 'mobile' ? 'h-[720px] w-full' : 'h-[720px] w-[1280px] origin-top-left scale-[0.33]'} />
             </div>
           </div>
@@ -251,7 +252,7 @@ export default function PageEditor() {
         <Card
           actions={['kk', 'en', 'ru'].filter((l) => l !== loc).map((l) => (
             <Button key={l} size="sm" variant="secondary" onClick={async () => { try { await api(apiPath`/organizations/${org.id}/translations/auto`, { method: 'POST', body: { locale: l } }); setMsg({ ok: 'OK' }); } catch (err) { setMsg({ err: errorMessage(err) }); } }}>
-              {t('autoTranslate')} → {l.toUpperCase()}
+              {t('autoTranslate')} <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden /> {l.toUpperCase()}
             </Button>
           ))}
         >
@@ -296,10 +297,10 @@ function TranslationRow({ tr, onSaved }: { tr: Editor['translations'][number]; o
       <Td><Textarea rows={2} value={v} onChange={(e) => setV(e.target.value)} /></Td>
       <Td>
         <Badge tone={tr.status === 'missing' ? 'amber' : tr.status === 'auto_translated' ? 'blue' : 'green'}>{t(`tr_${tr.status}` as 'tr_missing')}</Badge>
-        {tr.isOutdated && <div className="text-xs text-amber-700">{t('outdated')}</div>}
+        {tr.isOutdated && <div className="text-xs text-warning">{t('outdated')}</div>}
         <div className="mt-1 flex gap-1">
           <Button size="sm" variant="secondary" onClick={async () => { await api(apiPath`/organizations/${org.id}/translations`, { method: 'PUT', body: { items: [{ entityType: tr.entityType, entityId: tr.entityId, field: tr.field, locale: tr.locale, text: v, verified: false }] } }); onSaved(); }}>{t('save')}</Button>
-          {tr.status === 'auto_translated' && <Button size="sm" variant="ghost" onClick={async () => { await api(apiPath`/organizations/${org.id}/translations`, { method: 'PUT', body: { items: [{ entityType: tr.entityType, entityId: tr.entityId, field: tr.field, locale: tr.locale, text: v, verified: true }] } }); onSaved(); }}>✓</Button>}
+          {tr.status === 'auto_translated' && <Button size="sm" variant="ghost" onClick={async () => { await api(apiPath`/organizations/${org.id}/translations`, { method: 'PUT', body: { items: [{ entityType: tr.entityType, entityId: tr.entityId, field: tr.field, locale: tr.locale, text: v, verified: true }] } }); onSaved(); }} aria-label={t('tr_verified')} title={t('tr_verified')}><Check className="size-4" strokeWidth={2} aria-hidden /></Button>}
         </div>
       </Td>
     </tr>

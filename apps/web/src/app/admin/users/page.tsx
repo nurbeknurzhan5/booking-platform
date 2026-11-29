@@ -5,7 +5,7 @@ import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { errorMessage } from '@/lib/api';
 import { withMfa } from '@/components/admin/mfa';
-import { Alert, Badge, Button, Card, Input, PageHeader, Spinner, Table, Td } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, PageHeader, SkeletonRows, Table, Td } from '@/components/ui';
 import { apiPath, apiQuery } from '@/lib/api-path';
 
 interface U {
@@ -59,7 +59,7 @@ export default function AdminUsers() {
       <Alert tone="green">{notice}</Alert>
       <Card>
         <Input value={s} onChange={(e) => setS(e.target.value)} placeholder={t('search')} className="mb-3 max-w-sm" />
-        {list.loading ? <Spinner /> : (
+        {list.loading ? <SkeletonRows /> : (
           <Table head={[t('personName'), t('email'), t('phone'), 'roles', t('status'), '']} empty={!list.data?.length}>
             {(list.data ?? []).map((u) => (
               <tr key={u.id}>

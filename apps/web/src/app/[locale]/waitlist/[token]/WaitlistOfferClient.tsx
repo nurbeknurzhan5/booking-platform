@@ -8,6 +8,7 @@ import { useApi } from '@/lib/hooks';
 import { pt, type PublicKey } from '@/lib/i18n-public';
 import { dateTime, minutesLabel, money } from '@/lib/format';
 import { apiPath } from '@/lib/api-path';
+import { TICKET_CUT, TicketTop } from '@/components/public/AppointmentCard';
 
 interface OfferView {
   status: 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled' | 'lost';
@@ -66,45 +67,68 @@ export function WaitlistOfferClient({ token, lang }: { token: string; lang: stri
   }
 
   return (
-    <main className="tpl min-h-screen px-4 py-6">
-      <div className="mx-auto max-w-xl">
-        <h1 className="mb-2 text-xl font-semibold">{t('offerTitle')}</h1>
-        {loading && <p className="tpl-muted">{t('loading')}</p>}
-        {loadError && <p className="text-rose-600">{loadError}</p>}
-        {error && <div role="alert" className="mb-4 rounded-lg bg-rose-100 px-3 py-2 text-sm text-rose-800">{error}</div>}
+    <main className="tpl flex min-h-dvh items-start justify-center px-4 py-10 sm:items-center">
+      <div className="w-full max-w-md">
+        <h1 className="tpl-heading font-display text-2xl">{t('offerTitle')}</h1>
+        {loading && (
+          <div role="status" aria-label={t('loading')} className="tpl-card tpl-border mt-5 border p-5">
+            <span className="tpl-skeleton block h-3 w-32" />
+            <span className="tpl-skeleton mt-3 block h-9 w-28" />
+            <span className="tpl-skeleton mt-6 block h-3 w-3/4" />
+          </div>
+        )}
+        {loadError && <p role="alert" className="tpl-alert mt-5 px-3 py-2 text-sm">{loadError}</p>}
+        {error && <div role="alert" className="tpl-alert mt-5 px-3 py-2 text-sm">{error}</div>}
         {data && (
           <>
-            {data.status === 'pending' && <p className="tpl-muted mb-4 text-sm">{t('offerText')}</p>}
-            <div className="tpl-surface tpl-border rounded-xl border p-4 text-sm" data-testid="offer-card">
-              <div className="font-medium">{data.branch.name}</div>
-              <div className="mt-1 text-base font-semibold">{dateTime(data.startAt, data.branch.timezone, lang)}</div>
-              {data.services.map((s) => (
-                <div key={s.id} className="tpl-muted">{s.name} · {minutesLabel(s.durationMinutes, lang)}</div>
-              ))}
-              {data.specialist && <div className="tpl-muted">{data.specialist.name}</div>}
-              {data.totalPrice !== null && <div className="mt-1 font-semibold">{t('total')}: {money(data.totalPrice)}</div>}
-              {data.status === 'pending' && (
-                <div className="mt-2 text-amber-700">{t('offerValidUntil')}: {dateTime(data.expiresAt, data.branch.timezone, lang)}</div>
-              )}
+            {data.status === 'pending' && <p className="tpl-muted mt-2 text-sm">{t('offerText')}</p>}
+            <div className="tpl-card tpl-border-strong ticket mt-5 border text-sm" style={TICKET_CUT} data-testid="offer-card">
+              {/* «окошко» цвета акцента темы: освободилось время */}
+              <TicketTop iso={data.startAt} tz={data.branch.timezone} lang={lang} aside={<span className="tpl-window mt-0.5 block h-9 w-7 shrink-0" aria-hidden />} />
+              <div className="tpl-tear mx-5" aria-hidden />
+              <div className="px-5 pt-4 pb-5">
+                <p className="text-base font-semibold">{data.branch.name}</p>
+                <ul className="mt-2 space-y-0.5">
+                  {data.services.map((s) => (
+                    <li key={s.id}>
+                      {s.name} <span className="tpl-muted">· {minutesLabel(s.durationMinutes, lang)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {data.specialist && <p className="tpl-muted">{data.specialist.name}</p>}
+                {data.totalPrice !== null && (
+                  <p className="mt-3 flex items-baseline justify-between gap-2">
+                    <span className="tpl-label">{t('total')}</span>
+                    <span className="tpl-price text-base">{money(data.totalPrice)}</span>
+                  </p>
+                )}
+                {data.status === 'pending' && (
+                  <p className="tpl-accent-bar mt-3 pl-2.5 text-xs">
+                    {t('offerValidUntil')}: <span className="font-semibold whitespace-nowrap">{dateTime(data.expiresAt, data.branch.timezone, lang)}</span>
+                  </p>
+                )}
+              </div>
             </div>
 
             {data.status === 'pending' ? (
-              <div className="mt-4 space-y-2">
-                <button type="button" disabled={busy} onClick={() => void accept()} className="tpl-btn w-full rounded-xl py-3 font-semibold disabled:opacity-40" data-testid="offer-accept">
+              <div className="mt-5 space-y-2">
+                <button type="button" disabled={busy} aria-busy={busy || undefined} onClick={() => void accept()} className="tpl-btn tpl-r h-12 w-full font-semibold" data-testid="offer-accept">
                   {t('offerAccept')}
                 </button>
-                <button type="button" disabled={busy} onClick={() => void decline(false)} className="tpl-surface tpl-border w-full rounded-xl border py-3" data-testid="offer-decline">
+                <button type="button" disabled={busy} onClick={() => void decline(false)} className="tpl-btn-outline tpl-r h-12 w-full font-medium" data-testid="offer-decline">
                   {t('offerDecline')}
                 </button>
               </div>
             ) : (
-              <p className="mt-4 text-sm" data-testid="offer-status">{left ? t('waitlistLeft') : t(STATUS_TEXT[data.status])}</p>
+              <p className="mt-5" data-testid="offer-status">{left ? t('waitlistLeft') : t(STATUS_TEXT[data.status])}</p>
             )}
-            <div className="mt-6 flex flex-col items-start gap-2 text-sm">
+            <div className="mt-6 flex flex-col items-start text-sm">
               {!left && data.status !== 'accepted' && (
-                <button type="button" disabled={busy} onClick={() => void decline(true)} className="tpl-primary underline">{t('waitlistLeave')}</button>
+                <button type="button" disabled={busy} onClick={() => void decline(true)} className="tpl-link inline-flex min-h-11 items-center">
+                  {t('waitlistLeave')}
+                </button>
               )}
-              <Link href={`/${lang}/b/${data.branch.slug}`} className="tpl-primary underline">{data.branch.name}</Link>
+              <Link href={`/${lang}/b/${data.branch.slug}`} className="tpl-link inline-flex min-h-11 items-center">{data.branch.name}</Link>
             </div>
           </>
         )}

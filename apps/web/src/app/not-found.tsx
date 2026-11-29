@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Wordmark } from '@/components/Brand';
+import { pt } from '@/lib/i18n-public';
 import { linkButton } from '@/components/Marketing';
 
 /** 404 (бриф §7.3): тёмное окно-арка без света, «404», точный заголовок «Страница не найдена» (e2e), пояснение, «На главную». */
@@ -8,7 +9,7 @@ export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col bg-paper text-ink">
       <header className="mx-auto w-full max-w-site px-5 py-3 sm:px-8">
-        <Link href="/" aria-label="Онлайн-запись" className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
+        <Link href="/" aria-label={pt('ru', 'brandHome')} className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
           <Wordmark markSize={28} />
         </Link>
       </header>

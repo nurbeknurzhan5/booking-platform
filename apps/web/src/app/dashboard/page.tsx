@@ -16,7 +16,7 @@ export default function SelectOrgPage() {
   return (
     <main className="min-h-dvh bg-paper text-ink">
       <header className="mx-auto max-w-140 px-5 pt-4">
-        <Link href="/" aria-label="Онлайн-запись" className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
+        <Link href="/" aria-label={t('brandHome')} className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
           <Wordmark markSize={28} />
         </Link>
       </header>

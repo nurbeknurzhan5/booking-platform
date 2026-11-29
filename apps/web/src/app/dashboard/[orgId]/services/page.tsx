@@ -5,7 +5,7 @@ import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Select, SkeletonRows, Table, Td, Textarea } from '@/components/ui';
 import { ImageUpload } from '@/components/dashboard/ImageUpload';
 import { minutesLabel, money } from '@/lib/format';
 import { apiPath } from '@/lib/api-path';
@@ -119,15 +119,15 @@ export default function ServicesPage() {
     <div>
       <PageHeader title={t('services')} actions={canEdit && <Button onClick={() => setEdit(empty(branchId))} data-testid="add-service">+ {t('add')}</Button>} />
       <Card>
-        {services.loading ? <Spinner /> : (
+        {services.loading ? <SkeletonRows /> : (
           <Table head={[t('name'), t('category'), t('duration'), t('price'), t('specialists'), t('branches'), t('status')]} empty={!services.data?.length}>
             {(services.data ?? []).map((s) => (
               <tr key={s.id} className={canEdit ? 'cursor-pointer hover:bg-slate-50' : ''} onClick={() => canEdit && openEdit(s)}>
                 <Td><div className="font-medium">{s.name}</div>{s.requirements.length > 0 && <div className="text-xs text-slate-500">{s.requirements.map((r) => `${st(r.resourceType)} × ${r.quantity}`).join(', ')}</div>}</Td>
                 <Td>{s.category?.name ?? '—'}</Td>
                 <Td>{minutesLabel(s.durationMinutes)}</Td>
-                <Td>{money(s.price)}</Td>
-                <Td className="text-xs">{s.requiresSpecialist ? specialistsOf(s.id).join(', ') || <span className="text-amber-700">{t('noSpecialistsYet')}</span> : '—'}</Td>
+                <Td className="money">{money(s.price)}</Td>
+                <Td className="text-xs">{s.requiresSpecialist ? specialistsOf(s.id).join(', ') || <span className="text-warning">{t('noSpecialistsYet')}</span> : '—'}</Td>
                 <Td>{s.branchServices.map((b) => branches.find((x) => x.id === b.branchId)?.name).filter(Boolean).join(', ')}</Td>
                 <Td>{s.isActive ? <Badge tone="green">{t('active')}</Badge> : <Badge>—</Badge>}{!s.onlineBookingEnabled && <Badge tone="amber">{t('onlineBookingOff')}</Badge>}</Td>
               </tr>
@@ -142,7 +142,7 @@ export default function ServicesPage() {
             {(categories.data ?? []).map((c) => (
               <span key={c.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-sm">
                 {c.name}
-                <button aria-label="delete" className="text-slate-400 hover:text-rose-600" onClick={async () => { await api(apiPath`${base}/service-categories/${c.id}`, { method: 'DELETE' }); await categories.reload(); }}>×</button>
+                <button aria-label="delete" className="text-ink-3 hover:text-danger" onClick={async () => { await api(apiPath`${base}/service-categories/${c.id}`, { method: 'DELETE' }); await categories.reload(); }}>×</button>
               </span>
             ))}
           </div>

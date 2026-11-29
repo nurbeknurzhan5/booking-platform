@@ -40,9 +40,9 @@ export default function TemplatesAdmin() {
       {list.loading ? <Spinner /> : (
         <div className="grid gap-3 md:grid-cols-2">
           {(list.data ?? []).map((x) => (
-            <Card key={x.id} title={<span>{x.name} <span className="text-xs text-slate-400">v{x.version}</span></span>} actions={<Badge tone={statusTone(x.status)}>{st(x.status)}</Badge>}>
+            <Card key={x.id} title={<span>{x.name} <span className="text-xs text-ink-3">v{x.version}</span></span>} actions={<Badge tone={statusTone(x.status)}>{st(x.status)}</Badge>}>
               <p className="text-sm text-slate-600">{x.description}</p>
-              <p className="mt-1 text-xs text-slate-400">{t('templateKey')}: {x.key} · {t('templateUsedBy')}: {x.publications}</p>
+              <p className="mt-1 text-xs text-ink-3">{t('templateKey')}: {x.key} · {t('templateUsedBy')}: {x.publications}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" onClick={() => setEditing({ id: x.id, key: x.key, name: x.name, description: x.description ?? '', config: JSON.stringify(x.config, null, 2) })}>{t('edit')}</Button>
                 {x.status !== 'published' && <Button size="sm" onClick={() => setStatus(x.id, 'published')}>{t('publish')}</Button>}

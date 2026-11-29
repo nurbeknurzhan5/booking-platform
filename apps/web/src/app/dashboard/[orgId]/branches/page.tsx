@@ -26,7 +26,7 @@ export default function BranchesPage() {
                 <div>
                   <div className="font-semibold">{b.name}</div>
                   <div className="text-sm text-slate-500">{b.address ?? '—'}</div>
-                  <div className="mt-1 text-xs text-slate-400">/b/{b.slug}</div>
+                  <div className="mt-1 text-xs text-ink-3">/b/{b.slug}</div>
                 </div>
                 {b.page && <Badge tone={statusTone(b.page.status)}>{b.page.publishedPublicationId ? t(`st_${b.page.status}` as 'st_active') : st('draft')}</Badge>}
               </div>

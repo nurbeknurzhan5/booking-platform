@@ -48,7 +48,7 @@ export default function AdminHome() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title={t('subscription')}>{Object.entries(s.subscriptions).map(([k, v]) => <p key={k} className="flex justify-between text-sm"><span>{st(k)}</span><b>{v}</b></p>)}</Card>
         <Card title={t('appointments')}>{Object.entries(s.appointmentsByStatus).map(([k, v]) => <p key={k} className="flex justify-between text-sm"><span>{st(k)}</span><b>{v}</b></p>)}</Card>
-        <Card title={t('queues')}>{Object.entries(s.notificationQueue).map(([k, v]) => <p key={k} className="flex justify-between text-sm"><span>{st(k)}</span><b className={k === 'dead' ? 'text-rose-600' : ''}>{v}</b></p>)}</Card>
+        <Card title={t('queues')}>{Object.entries(s.notificationQueue).map(([k, v]) => <p key={k} className="flex justify-between text-sm"><span>{st(k)}</span><b className={k === 'dead' ? 'text-danger' : ''}>{v}</b></p>)}</Card>
       </div>
       {integ.data && (
         <Card title={t('integrations')}>

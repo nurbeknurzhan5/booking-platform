@@ -250,7 +250,7 @@ function ArchiveBranch({ branch }: { branch: BranchFull }) {
   const router = useRouter();
   const [err, setErr] = useState<string | null>(null);
   return (
-    <Card title={t('archiveBranch')} className="mt-4 border-rose-200">
+    <Card title={t('archiveBranch')} className="mt-4 border-danger-line">
       <p className="text-sm text-slate-600">{t('archiveBranchHint')}</p>
       <div className="mt-3"><Alert>{err}</Alert></div>
       <Button

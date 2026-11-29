@@ -5,7 +5,7 @@ import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, PageHeader, Spinner, Table, Tabs, Td, Textarea, statusTone } from '@/components/ui';
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, PageHeader, Select, SkeletonRows, Spinner, Table, Tabs, Td, Textarea, statusTone } from '@/components/ui';
 import { money } from '@/lib/format';
 import { apiPath, type ApiPath } from '@/lib/api-path';
 
@@ -49,11 +49,11 @@ function Profile() {
         <div className="sm:col-span-2"><Alert>{msg.err}</Alert>{msg.ok && <Alert tone="green">{msg.ok}</Alert>}</div>
         <Field label={t('name')}><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={t('primaryLocale')}>
-          <select value={f.defaultLocale} onChange={(e) => setF({ ...f, defaultLocale: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          <Select value={f.defaultLocale} onChange={(e) => setF({ ...f, defaultLocale: e.target.value })}>
             <option value="ru">Русский</option>
             <option value="kk">Қазақша</option>
             <option value="en">English</option>
-          </select>
+          </Select>
         </Field>
         <Field label={t('description')} className="sm:col-span-2"><Textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <Field label={t('phone')}><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
@@ -81,7 +81,7 @@ function Subscription({ base }: { base: ApiPath }) {
           <div><dt className="text-slate-500">{t('periodEnds')}</dt><dd>{new Date(s.endsAt).toLocaleDateString('ru-RU')}</dd></div>
           <div><dt className="text-slate-500">{t('graceUntil')}</dt><dd>{new Date(s.graceEndsAt).toLocaleDateString('ru-RU')}</dd></div>
           <div><dt className="text-slate-500">{t('lastPayment')}</dt><dd>{s.lastPaymentAt ? `${new Date(s.lastPaymentAt).toLocaleDateString('ru-RU')} · ${money(s.lastPaymentAmount ?? 0)}` : '—'}</dd></div>
-          {s.suspendedReason && <div className="sm:col-span-2 text-rose-700">{s.suspendedReason}</div>}
+          {s.suspendedReason && <div className="sm:col-span-2 text-danger">{s.suspendedReason}</div>}
         </dl>
       )}
     </Card>
@@ -132,7 +132,7 @@ function Notifications({ base }: { base: ApiPath }) {
         </fieldset>
         {err && <div className="mt-3" data-testid="notification-settings-error"><Alert>{err}</Alert></div>}
         <div className="mt-3 flex items-center justify-end gap-3">
-          {msg && <span className="text-sm text-emerald-600">{msg}</span>}
+          {msg && <span className="text-sm text-success">{msg}</span>}
           <Button
             onClick={async () => {
               setErr(null);
@@ -150,6 +150,7 @@ function Notifications({ base }: { base: ApiPath }) {
         </div>
       </Card>
       <Card title={t('notifications')}>
+        {log.loading ? <SkeletonRows /> : (
         <Table head={[t('date'), t('type'), t('channel'), t('phone'), t('status')]} empty={!log.data?.length}>
           {(log.data ?? []).map((n) => (
             <tr key={n.id}>
@@ -157,10 +158,11 @@ function Notifications({ base }: { base: ApiPath }) {
               <Td>{st(n.type)}</Td>
               <Td>{st(n.channel)}</Td>
               <Td>{n.recipient}</Td>
-              <Td><Badge tone={statusTone(n.status)}>{st(n.status)}</Badge>{n.lastError && <div className="max-w-xs truncate text-xs text-rose-600" title={n.lastError}>{n.lastError}</div>}</Td>
+              <Td><Badge tone={statusTone(n.status)}>{st(n.status)}</Badge>{n.lastError && <div className="max-w-xs truncate text-xs text-danger" title={n.lastError}>{n.lastError}</div>}</Td>
             </tr>
           ))}
         </Table>
+        )}
       </Card>
     </div>
   );

@@ -6,7 +6,7 @@ import type { ServiceRow, SpecialistRow } from '@/components/dashboard/Appointme
 import { useApi } from '@/lib/hooks';
 import { useT, type DashKey } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Checkbox, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td } from '@/components/ui';
+import { Alert, Badge, Button, Checkbox, Field, Input, Modal, PageHeader, Select, SkeletonRows, Table, Td } from '@/components/ui';
 import { apiPath } from '@/lib/api-path';
 
 interface Entry {
@@ -73,7 +73,7 @@ export default function WaitlistPage() {
           {(['booked', 'cancelled', 'expired'] as const).map((s) => <option key={s} value={s}>{t(`wl_${s}` as DashKey)}</option>)}
         </Select>
       </div>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <SkeletonRows /> : (
         <Table head={[t('client'), t('services'), t('dates'), t('priority'), t('status'), '']} empty={rows.length === 0}>
           {rows.map((e) => (
             <tr key={e.id} className="border-t border-slate-100">

@@ -94,7 +94,7 @@ export function OrgProvider({ orgId, children }: { orgId: string; children: Reac
     };
   }, [org, branches, branchId, setBranchId, reloadBranches]);
 
-  if (error) return <p className="p-6 text-rose-600">{error}</p>;
+  if (error) return <p className="p-6 text-danger">{error}</p>;
   if (!value) return <Spinner />;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

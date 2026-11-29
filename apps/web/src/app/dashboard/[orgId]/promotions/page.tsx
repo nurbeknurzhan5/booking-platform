@@ -5,7 +5,7 @@ import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td } from '@/components/ui';
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Select, SkeletonRows, Table, Td } from '@/components/ui';
 import { money } from '@/lib/format';
 import { apiPath } from '@/lib/api-path';
 
@@ -77,7 +77,7 @@ export default function PromotionsPage() {
     <div>
       <PageHeader title={t('promotions')} actions={<Button onClick={() => setEdit({ kind: 'promo_code', discountType: 'percent', allBranches: true, allServices: true, isActive: true })}>+ {t('add')}</Button>} />
       <Card>
-        {list.loading ? <Spinner /> : (
+        {list.loading ? <SkeletonRows /> : (
           <Table head={[t('name'), t('type'), t('discount'), t('validTo'), t('used'), t('status')]} empty={!list.data?.length}>
             {(list.data ?? []).map((p) => (
               <tr key={p.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setEdit(p)}>

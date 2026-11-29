@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
@@ -79,7 +80,7 @@ export default function AdminOrgDetail() {
           {s && (
             <p className="mb-3 text-sm text-slate-600">
               {s.plan.name} · {s.branchesUsed}/{s.maxBranches} · {money(s.price)} · {new Date(s.startsAt).toLocaleDateString('ru-RU')} — {new Date(s.endsAt).toLocaleDateString('ru-RU')} · {t('graceDays')}: {s.graceDays}
-              {s.suspendedReason && <span className="block text-rose-700">{s.suspendedReason}</span>}
+              {s.suspendedReason && <span className="block text-danger">{s.suspendedReason}</span>}
             </p>
           )}
           <form className="grid gap-2 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); void act(() => withMfa(apiPath`/admin/organizations/${id}/subscription`, { method: 'PUT', body: { planId: sub.planId || s?.plan.id, maxBranches: sub.maxBranches ? Number(sub.maxBranches) : undefined, price: sub.price ? Number(sub.price) : undefined, startsAt: new Date(sub.startsAt || s?.startsAt || Date.now()).toISOString(), endsAt: new Date(sub.endsAt ? `${sub.endsAt}T23:59:59` : s!.endsAt).toISOString(), graceDays: Number(sub.graceDays) } })); }}>
@@ -135,12 +136,12 @@ export default function AdminOrgDetail() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('history')}>
           <Table head={[t('date'), t('actions'), t('status'), '']} empty={!hist.data?.history.length}>
-            {(hist.data?.history ?? []).map((h) => <tr key={h.id}><Td className="whitespace-nowrap">{new Date(h.createdAt).toLocaleString('ru-RU')}</Td><Td>{st(h.action)}</Td><Td>{h.fromStatus ? st(h.fromStatus) : '—'} → {h.toStatus ? st(h.toStatus) : '—'}</Td><Td className="text-xs">{h.note}</Td></tr>)}
+            {(hist.data?.history ?? []).map((h) => <tr key={h.id}><Td className="whitespace-nowrap">{new Date(h.createdAt).toLocaleString('ru-RU')}</Td><Td>{st(h.action)}</Td><Td><span className="inline-flex items-center gap-1.5">{h.fromStatus ? st(h.fromStatus) : '—'} <ArrowRight className="size-3.5 text-ink-3" strokeWidth={1.75} aria-label="→" /> {h.toStatus ? st(h.toStatus) : '—'}</span></Td><Td className="text-xs">{h.note}</Td></tr>)}
           </Table>
         </Card>
         <Card title={t('payments')}>
           <Table head={[t('date'), t('amount'), t('method'), t('paymentRef')]} empty={!hist.data?.payments.length}>
-            {(hist.data?.payments ?? []).map((p) => <tr key={p.id}><Td>{new Date(p.paidAt).toLocaleDateString('ru-RU')}</Td><Td>{money(p.amount)}</Td><Td>{t(`pay_${p.method}` as 'pay_kaspi')}</Td><Td>{p.reference}</Td></tr>)}
+            {(hist.data?.payments ?? []).map((p) => <tr key={p.id}><Td>{new Date(p.paidAt).toLocaleDateString('ru-RU')}</Td><Td className="money">{money(p.amount)}</Td><Td>{t(`pay_${p.method}` as 'pay_kaspi')}</Td><Td>{p.reference}</Td></tr>)}
           </Table>
         </Card>
       </div>

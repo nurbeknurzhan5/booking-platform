@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, PageHeader, Spinner, Table, Tabs, Td, statusTone } from '@/components/ui';
+import { Alert, Badge, Button, Card, PageHeader, Spinner, Stars, Table, Tabs, Td, statusTone } from '@/components/ui';
 import { apiPath } from '@/lib/api-path';
 
 interface PageRow {
@@ -68,9 +68,9 @@ export default function Moderation() {
             {(reviews.data ?? []).map((r) => (
               <tr key={r.id}>
                 <Td>{r.branch.name}</Td>
-                <Td>{'★'.repeat(r.rating)}</Td>
+                <Td><Stars value={r.rating} /></Td>
                 <Td className="max-w-xs">{r.text}</Td>
-                <Td className="text-xs text-amber-700">{r.reportReason}</Td>
+                <Td className="text-xs text-warning">{r.reportReason}</Td>
                 <Td><Badge tone={statusTone(r.status)}>{st(r.status)}</Badge></Td>
                 <Td>
                   <Button size="sm" variant="secondary" onClick={() => { const reason = prompt(t('reason')); if (reason) void run(() => api(apiPath`/admin/reviews/${r.id}/moderate`, { method: 'POST', body: { status: r.status === 'published' ? 'hidden' : 'published', reason } })); }}>

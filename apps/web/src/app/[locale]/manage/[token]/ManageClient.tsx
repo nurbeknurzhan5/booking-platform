@@ -26,11 +26,18 @@ export function ManageClient({ token, lang }: { token: string; lang: string }) {
     [base, data],
   );
   return (
-    <main className="tpl min-h-screen px-4 py-6">
-      <div className="mx-auto max-w-xl">
-        <h1 className="mb-4 text-xl font-semibold">{pt(lang, 'yourBooking')}</h1>
-        {loading && <p className="tpl-muted">{pt(lang, 'loading')}</p>}
-        {error && <p className="text-rose-600">{error}</p>}
+    <main className="tpl flex min-h-dvh items-start justify-center px-4 py-10 sm:items-center">
+      <div className="w-full max-w-md">
+        <h1 className="tpl-heading font-display mb-5 text-2xl">{pt(lang, 'yourBooking')}</h1>
+        {loading && (
+          <div role="status" aria-label={pt(lang, 'loading')} className="tpl-card tpl-border border p-5">
+            <span className="tpl-skeleton block h-3 w-32" />
+            <span className="tpl-skeleton mt-3 block h-9 w-28" />
+            <span className="tpl-skeleton mt-6 block h-3 w-3/4" />
+            <span className="tpl-skeleton mt-2 block h-3 w-1/2" />
+          </div>
+        )}
+        {error && <p role="alert" className="tpl-alert px-3 py-2 text-sm">{error}</p>}
         {data && <AppointmentCard initial={data} lang={lang} actions={actions} />}
       </div>
     </main>

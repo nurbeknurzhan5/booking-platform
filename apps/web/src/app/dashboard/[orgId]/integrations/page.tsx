@@ -48,7 +48,7 @@ export default function IntegrationsPage() {
     <div className="mt-3 grid grid-cols-5 gap-2 text-center text-xs" data-testid="delivery">
       {([['sent', d.sent], ['delivered', d.delivered], ['read', d.read], ['failed', d.failed], ['pending', d.pending]] as const).map(([k, v]) => (
         <div key={k} className="rounded-lg bg-slate-50 p-2">
-          <div className={`text-lg font-semibold ${k === 'failed' && v > 0 ? 'text-rose-600' : ''}`}>{v}</div>
+          <div className={`text-lg font-semibold ${k === 'failed' && v > 0 ? 'text-danger' : ''}`}>{v}</div>
           <div className="text-slate-500">{t(`delivery_${k}`)}</div>
         </div>
       ))}
@@ -97,7 +97,7 @@ export default function IntegrationsPage() {
                   </Td>
                   <Td>{state(b.mapEnabled)}</Td>
                   <Td className="text-xs">
-                    {b.hasMapUrl ? t('integrationMapOwnLink') : b.hasCoordinates ? t('integrationMapByCoords') : b.hasAddress ? t('integrationMapByAddress') : <span className="text-amber-700">{t('integrationMapMissing')}</span>}
+                    {b.hasMapUrl ? t('integrationMapOwnLink') : b.hasCoordinates ? t('integrationMapByCoords') : b.hasAddress ? t('integrationMapByAddress') : <span className="text-warning">{t('integrationMapMissing')}</span>}
                   </Td>
                 </tr>
               ))}

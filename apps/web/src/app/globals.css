@@ -337,6 +337,10 @@
   border-color: var(--color-ultra-600);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ultra-600) 20%, transparent);
 }
+/* .tpl :focus-visible рисует контур — у поля кода фокус показывает подсвеченная ячейка */
+.otp input:focus-visible {
+  outline: none;
+}
 .otp input {
   position: absolute;
   inset: 0 auto 0 0;
@@ -566,7 +570,8 @@
     box-shadow var(--dur-1);
 }
 .tpl .tpl-input::placeholder {
-  color: color-mix(in srgb, var(--tpl-text) 50%, var(--tpl-surface));
+  /* 70%: ≥4.5:1 к поверхности поля на всех схемах сида (было 50% — 3.0–3.5) */
+  color: color-mix(in srgb, var(--tpl-text) 70%, var(--tpl-surface));
 }
 .tpl .tpl-input:hover {
   border-color: color-mix(in srgb, var(--tpl-text) 60%, var(--tpl-surface));
@@ -1006,6 +1011,61 @@
 /* luxe: высокая арка 3:4 у мастеров */
 .tpl-layout-luxe .tpl-avatar.tpl-avatar-tall {
   height: 8rem;
+}
+
+/* Микро-экраны клиента (§6.10): статус записи — точка цветом статуса + текст (текст статуса не меняется, e2e) */
+.tpl .tpl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border-radius: calc(var(--tpl-radius) * 0.4);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--tpl-text) 8%, transparent);
+  color: var(--tpl-muted-c);
+}
+.tpl .tpl-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.tpl .tpl-status[data-tone='ok'] {
+  background: color-mix(in srgb, var(--tpl-open) 14%, transparent);
+  color: var(--tpl-open);
+}
+.tpl .tpl-status[data-tone='bad'] {
+  background: color-mix(in srgb, var(--tpl-danger) 12%, transparent);
+  color: var(--tpl-danger-ink);
+}
+.tpl .tpl-status[data-tone='wait'] {
+  background: color-mix(in srgb, var(--tpl-accent) 22%, transparent);
+  color: var(--tpl-text);
+}
+/* Отмена записи: «тихая» кнопка цвета ошибки */
+.tpl .tpl-btn-danger {
+  color: var(--tpl-danger-ink);
+  background: transparent;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.tpl .tpl-btn-danger:hover {
+  background: color-mix(in srgb, var(--tpl-danger) 10%, transparent);
+}
+.tpl .tpl-btn-danger:active {
+  background: color-mix(in srgb, var(--tpl-danger) 16%, transparent);
+}
+.tpl .tpl-btn-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* «Окошко» цвета акцента темы (лист ожидания: освободилось время) */
+.tpl .tpl-window {
+  background: var(--tpl-accent);
+  border-radius: 999px 999px calc(var(--tpl-radius) * 0.25) calc(var(--tpl-radius) * 0.25);
 }
 
 /* Тёмные логотипы (TikTok, X, Threads) берут цвет текста темы — видны и на светлых, и на тёмных темах. */

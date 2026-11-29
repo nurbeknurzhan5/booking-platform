@@ -5,6 +5,7 @@ import { useOrg } from './OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Alert, Button, Card, Field, Input, Modal, Spinner, cx } from '@/components/ui';
 import { addDays, dateTime, formatPhone, localISODate, weekdayName } from '@/lib/format';
 import { apiPath } from '@/lib/api-path';
@@ -168,9 +169,9 @@ export function ShiftsBoard({ branchId }: { branchId: string }) {
 
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setFrom(addDays(from, -7))} aria-label="←">←</Button>
+          <Button size="sm" variant="secondary" onClick={() => setFrom(addDays(from, -7))} aria-label="←" className="px-2"><ChevronLeft className="size-4" strokeWidth={1.75} aria-hidden /></Button>
           <Button size="sm" variant="ghost" onClick={() => setFrom(today)}>{t('today')}</Button>
-          <Button size="sm" variant="secondary" onClick={() => setFrom(addDays(from, 7))} aria-label="→">→</Button>
+          <Button size="sm" variant="secondary" onClick={() => setFrom(addDays(from, 7))} aria-label="→" className="px-2"><ChevronRight className="size-4" strokeWidth={1.75} aria-hidden /></Button>
           {canEdit && (
             <div className="ml-auto flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" data-testid="fill-weekly" onClick={() => run(() => api(apiPath`${base}/branches/${branchId}/shifts/fill`, { method: 'POST', body: { from, to } }))}>
@@ -184,7 +185,7 @@ export function ShiftsBoard({ branchId }: { branchId: string }) {
           <table className="min-w-full border-separate border-spacing-0 text-xs" data-testid="shifts-board">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 bg-white px-2 py-2 text-left font-medium text-slate-500">{t('specialists')}</th>
+                <th className="sticky left-0 z-10 bg-surface px-2 py-2 text-left font-medium text-slate-500">{t('specialists')}</th>
                 {dates.map((dt) => {
                   const wd = new Date(`${dt}T12:00:00Z`).getUTCDay() || 7;
                   return (
@@ -202,7 +203,7 @@ export function ShiftsBoard({ branchId }: { branchId: string }) {
               )}
               {d.specialists.map((sp) => (
                 <tr key={sp.id}>
-                  <td className="sticky left-0 z-10 whitespace-nowrap border-t border-slate-100 bg-white px-2 py-1.5 text-sm font-medium">{sp.name}</td>
+                  <td className="sticky left-0 z-10 whitespace-nowrap border-t border-slate-100 bg-surface px-2 py-1.5 text-sm font-medium">{sp.name}</td>
                   {dates.map((dt) => {
                     const s = shiftOf(sp.resourceId, dt);
                     return (
@@ -213,8 +214,8 @@ export function ShiftsBoard({ branchId }: { branchId: string }) {
                           onClick={() => openCell(sp.resourceId, sp.name, dt)}
                           data-testid={`shift-${sp.name}-${dt}`}
                           className={cx(
-                            'w-full rounded-md px-1 py-2 text-center leading-tight transition-colors',
-                            s ? 'bg-emerald-50 font-medium text-emerald-800 hover:bg-emerald-100' : 'text-slate-300 hover:bg-slate-100',
+                            'focus-ring mono-time w-full rounded-sm px-1 py-2 text-center leading-tight transition-colors duration-(--dur-1) disabled:cursor-default',
+                            s ? 'bg-success-tint font-medium text-success hover:bg-success-line/60' : 'text-ink-3 hover:bg-paper-2',
                           )}
                         >
                           {s ? (
@@ -254,10 +255,10 @@ export function ShiftsBoard({ branchId }: { branchId: string }) {
               </div>
             )}
             {conflicts && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3" role="alert">
-                <p className="mb-2 text-sm font-medium text-amber-900">{t('shiftConflictTitle')}</p>
+              <div className="rounded-lg border border-warning-line bg-warning-tint p-3" role="alert">
+                <p className="mb-2 text-sm font-medium text-warning">{t('shiftConflictTitle')}</p>
                 <ConflictList items={conflicts.items} tz={tz} />
-                <p className="mt-2 text-xs text-amber-900">{t('shiftConflictHint')}</p>
+                <p className="mt-2 text-xs text-warning">{t('shiftConflictHint')}</p>
                 <Button variant="danger" size="sm" className="mt-2" data-testid="shift-force" onClick={() => submit(conflicts.action, true)}>{t('shiftForce')}</Button>
               </div>
             )}

@@ -59,7 +59,7 @@ export default function PlansPage() {
                   <Td><code>{p.code}</code></Td>
                   <Td>{p.name}</Td>
                   <Td>{p.maxBranches}</Td>
-                  <Td>{money(p.monthlyPrice)}</Td>
+                  <Td className="money">{money(p.monthlyPrice)}</Td>
                   <Td><Badge tone={p.isActive ? 'green' : 'slate'}>{p.isActive ? t('active') : t('integrationOff')}</Badge></Td>
                   <Td className="space-x-2 whitespace-nowrap">
                     <Button size="sm" variant="secondary" onClick={() => setEdit({ id: p.id, name: p.name, maxBranches: String(p.maxBranches), monthlyPrice: String(p.monthlyPrice) })}>{t('edit')}</Button>

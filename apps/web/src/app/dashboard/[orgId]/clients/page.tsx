@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { Check, X } from 'lucide-react';
 import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Pager, Spinner, Table, Td, Textarea, statusTone } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Pager, SkeletonRows, Spinner, Table, Td, Textarea, statusTone } from '@/components/ui';
 import { formatPhone, money } from '@/lib/format';
 import { apiPath, apiQuery } from '@/lib/api-path';
 
@@ -52,7 +53,7 @@ export default function ClientsPage() {
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`${t('search')}: ${t('personName')} / ${t('phone')}`} className="max-w-sm" />
           <Button type="submit" variant="secondary">{t('search')}</Button>
         </form>
-        {list.loading ? <Spinner /> : (
+        {list.loading ? <SkeletonRows /> : (
           <Table head={[t('personName'), t('phone'), t('visits'), t('cancellations'), t('noShows'), t('registered')]} empty={!list.data?.items.length}>
             {(list.data?.items ?? []).map((c) => (
               <tr key={c.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpenId(c.id)}>
@@ -61,7 +62,7 @@ export default function ClientsPage() {
                 <Td>{c.visits}</Td>
                 <Td>{c.cancellations}</Td>
                 <Td>{c.noShows}</Td>
-                <Td>{c.registered ? '✓' : ''}</Td>
+                <Td>{c.registered ? <Check className="size-4 text-success" strokeWidth={2} aria-label={t('registered')} /> : ''}</Td>
               </tr>
             ))}
           </Table>
@@ -91,7 +92,7 @@ function ClientDialog({ id, onClose, canEdit, isOwner, candidates }: { id: strin
             <Badge tone="amber">{t('cancellations')}: {c.stats.cancellations}</Badge>
             <Badge tone="red">{t('noShows')}: {c.stats.noShows}</Badge>
             <Badge>{new Date(c.createdAt).toLocaleDateString('ru-RU')}</Badge>
-            {Object.entries(c.consents).map(([k, v]) => <Badge key={k} tone={v.granted ? 'green' : 'slate'}>{t(`consent_${k}` as 'consent_marketing')}: {v.granted ? '✓' : '✕'}</Badge>)}
+            {Object.entries(c.consents).map(([k, v]) => <Badge key={k} tone={v.granted ? 'green' : 'slate'}>{t(`consent_${k}` as 'consent_marketing')}: {v.granted ? <Check className="size-3.5" strokeWidth={2} aria-label="+" /> : <X className="size-3.5" strokeWidth={2} aria-label="−" />}</Badge>)}
           </div>
           {canEdit && (
             <Field label={t('notes')}>
@@ -107,7 +108,7 @@ function ClientDialog({ id, onClose, canEdit, isOwner, candidates }: { id: strin
                 <Td className="whitespace-nowrap">{new Date(a.startAt).toLocaleString('ru-RU')}</Td>
                 <Td>{a.branch.name}</Td>
                 <Td>{a.items.map((i) => i.serviceNameSnapshot).join(', ')}</Td>
-                <Td>{money(a.totalPrice)}</Td>
+                <Td className="money">{money(a.totalPrice)}</Td>
                 <Td><Badge tone={statusTone(a.status)}>{st(a.status)}</Badge></Td>
               </tr>
             ))}

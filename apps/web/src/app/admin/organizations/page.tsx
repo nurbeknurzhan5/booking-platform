@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, statusTone } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, SkeletonRows, Table, Td, statusTone } from '@/components/ui';
 import { addDays } from '@/lib/format';
 import { apiPath, apiQuery } from '@/lib/api-path';
 
@@ -34,7 +34,7 @@ export default function AdminOrganizations() {
       <PageHeader title={t('organizations')} actions={<Button onClick={() => setOpen(true)} data-testid="create-org">+ {t('create')}</Button>} />
       <Card>
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('search')} className="mb-3 max-w-sm" />
-        {list.loading ? <Spinner /> : (
+        {list.loading ? <SkeletonRows /> : (
           <Table head={[t('name'), t('businessCategory'), t('owners'), t('branches'), t('subscription')]} empty={!list.data?.length}>
             {(list.data ?? []).map((o) => (
               <tr key={o.id} className="hover:bg-slate-50">

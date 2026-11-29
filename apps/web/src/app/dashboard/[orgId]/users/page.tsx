@@ -5,7 +5,7 @@ import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Spinner, Table, Td } from '@/components/ui';
+import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, SkeletonRows, Table, Td } from '@/components/ui';
 import { apiPath } from '@/lib/api-path';
 
 const BRANCH_PERMISSIONS = [
@@ -115,7 +115,7 @@ export default function UsersPage() {
       {!create && !editUser && <Alert>{error}</Alert>}
       <Alert tone="green">{notice}</Alert>
       <Card>
-        {list.loading ? <Spinner /> : (
+        {list.loading ? <SkeletonRows /> : (
           <Table head={[t('personName'), t('email'), t('status'), t('branches'), '']} empty={!list.data?.length}>
             {(list.data ?? []).map((u) => (
               <tr key={u.userId}>

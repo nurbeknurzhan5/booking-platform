@@ -45,7 +45,7 @@ export function ImageUpload({ kind, value, preview, onChange }: { kind: string; 
           {t('delete')}
         </button>
       )}
-      {error && <span className="text-xs text-rose-600">{error}</span>}
+      {error && <span className="text-xs text-danger">{error}</span>}
     </div>
   );
 }

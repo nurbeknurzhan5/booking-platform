@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Check, CircleX } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { pt, type PublicKey } from '@/lib/i18n-public';
-import { dateTime, money } from '@/lib/format';
+import { money } from '@/lib/format';
 import type { AppointmentView } from '@/lib/types';
 import { apiPath } from '@/lib/api-path';
+import { TICKET_CUT, TicketTop } from '@/components/public/AppointmentCard';
 
 type State = { kind: 'loading' } | { kind: 'ok'; appointment: AppointmentView; manageToken: string } | { kind: 'error'; message: PublicKey; slug?: string };
 
@@ -32,42 +34,65 @@ export function ConfirmClient({ token, lang }: { token: string; lang: string }) 
   }, [token]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm" data-testid="confirm-page">
+    <main className="tpl flex min-h-dvh items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md text-center" data-testid="confirm-page">
         {state.kind === 'loading' && (
-          <>
-            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />
-            <h1 className="text-lg font-semibold">{t('confirmingTitle')}</h1>
-          </>
+          <div role="status" aria-busy="true">
+            {/* спиннер-«часы»: вращается стрелка */}
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden className="tpl-primary mx-auto mb-4 size-10">
+              <circle cx="10" cy="10" r="8.25" strokeWidth="1.25" stroke="currentColor" opacity="0.35" />
+              <g className="origin-center animate-tick">
+                <path d="M10 10V4.5" strokeWidth="1.75" strokeLinecap="round" stroke="currentColor" />
+              </g>
+            </svg>
+            <h1 className="tpl-heading font-display text-xl">{t('confirmingTitle')}</h1>
+          </div>
         )}
         {state.kind === 'ok' && (
-          <div data-testid="confirm-ok">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-3xl text-white">✓</div>
-            <h1 className="text-2xl font-semibold">{t('confirmedTitle')}</h1>
-            <div className="mt-5 rounded-xl border border-slate-200 p-4 text-left text-sm">
-              <div className="font-semibold">{state.appointment.branch.name}</div>
-              {state.appointment.branch.address && <div className="text-slate-500">{state.appointment.branch.address}</div>}
-              <div className="mt-2 font-medium">{dateTime(state.appointment.startAt, state.appointment.timezone, lang)}</div>
-              {state.appointment.items.map((i) => (
-                <div key={i.id} className="text-slate-600">
-                  {i.serviceName}
-                  {i.seats && i.seats > 1 ? ` × ${i.seats}` : ''}
-                  {i.specialistName ? ` · ${i.specialistName}` : ''}
-                  {i.places?.length ? ` · ${i.places.join(', ')}` : ''}
-                </div>
-              ))}
-              <div className="mt-2 font-semibold">{t('total')}: {money(state.appointment.price.total)}</div>
+          <div data-testid="confirm-ok" className="animate-rise">
+            <span className="tpl-primary mx-auto mb-4 flex size-16 items-center justify-center rounded-full" style={{ background: 'var(--tpl-tint-strong)' }} aria-hidden>
+              <Check className="size-8" strokeWidth={2} />
+            </span>
+            <h1 className="tpl-heading font-display text-2xl">{t('confirmedTitle')}</h1>
+            <div className="tpl-card tpl-border-strong ticket mt-6 border text-left" style={TICKET_CUT}>
+              <TicketTop iso={state.appointment.startAt} tz={state.appointment.timezone} lang={lang} />
+              <div className="tpl-tear mx-5" aria-hidden />
+              <div className="px-5 pt-4 pb-5 text-sm">
+                <p className="text-base font-semibold">{state.appointment.branch.name}</p>
+                {state.appointment.branch.address && <p className="tpl-muted">{state.appointment.branch.address}</p>}
+                <ul className="mt-3 space-y-1">
+                  {state.appointment.items.map((i) => (
+                    <li key={i.id}>
+                      {i.serviceName}
+                      {i.seats && i.seats > 1 ? ` × ${i.seats}` : ''}
+                      <span className="tpl-muted">
+                        {i.specialistName ? ` · ${i.specialistName}` : ''}
+                        {i.places?.length ? ` · ${i.places.join(', ')}` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 flex items-baseline justify-between gap-2">
+                  <span className="tpl-label">{t('total')}</span>
+                  <span className="tpl-price text-base">{money(state.appointment.price.total)}</span>
+                </p>
+              </div>
             </div>
-            <Link href={`/${lang}/manage/${state.manageToken}`} className="mt-5 inline-block rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700" data-testid="manage-link">
+            <Link href={`/${lang}/manage/${state.manageToken}`} className="tpl-btn tpl-r mt-6 inline-flex h-12 items-center px-6 font-semibold" data-testid="manage-link">
               {t('manageLink')}
             </Link>
           </div>
         )}
         {state.kind === 'error' && (
-          <div data-testid="confirm-error">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-3xl text-amber-600">!</div>
-            <p className="text-sm text-slate-700">{t(state.message)}</p>
-            <Link href="/" className="mt-5 inline-block text-sm font-medium text-brand-700 underline">{t('back')}</Link>
+          <div data-testid="confirm-error" className="flex flex-col items-center">
+            <span className="tpl-soft tpl-border-strong arch mb-5 flex h-20 w-16 items-start justify-center border pt-5" aria-hidden>
+              <CircleX className="tpl-error size-6" strokeWidth={1.75} />
+            </span>
+            <p className="max-w-sm">{t(state.message)}</p>
+            <Link href="/" className="tpl-link mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm">
+              <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+              {t('back')}
+            </Link>
           </div>
         )}
       </div>

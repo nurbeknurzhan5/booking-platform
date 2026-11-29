@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Wordmark } from '@/components/Brand';
+import { pt } from '@/lib/i18n-public';
 
 const DOCS = { privacy: 'privacy.md', terms: 'terms.md', processing: 'processing.md' } as const;
 
@@ -57,7 +58,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
     <main className="min-h-dvh bg-paper text-ink">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-site items-center justify-between gap-3 px-5 py-3 sm:px-8">
-          <Link href="/" aria-label="Онлайн-запись" className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
+          <Link href="/" aria-label={pt('ru', 'brandHome')} className="focus-ring -m-1 inline-flex min-h-11 items-center rounded-lg p-1">
             <Wordmark markSize={28} />
           </Link>
           <Link href="/" className="focus-ring group inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-ink-2 hover:text-ink">

@@ -360,7 +360,8 @@ export function BookingSelect({
                         <Users className="size-5" strokeWidth={1.75} aria-hidden />
                       )}
                     </span>
-                    <span className="line-clamp-2 leading-tight font-semibold">{x.name}</span>
+                    {/* «Любой свободный специалист» — до трёх строк без многоточия; имена мастеров — две */}
+                    <span className={cx('leading-tight font-semibold text-balance', x.id ? 'line-clamp-2' : 'line-clamp-3')}>{x.name}</span>
                     {x.specialization && <span className="tpl-muted line-clamp-1 text-xs">{x.specialization}</span>}
                     {selected.length > 0 && count !== undefined && (
                       <span className={cx('tpl-label tpl-pill mt-auto px-2 py-0.5', count > 0 && 'tpl-chip tpl-label-primary')} data-testid={`spcount-${x.id ?? 'any'}`}>

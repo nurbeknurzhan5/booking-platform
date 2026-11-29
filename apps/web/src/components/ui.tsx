@@ -1,8 +1,8 @@
 'use client';
 
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { useEffect } from 'react';
-import { ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Inbox, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useId, useRef } from 'react';
+import { ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Inbox, Info, Star, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useT } from '@/lib/i18n-dashboard';
 
 /*
@@ -269,28 +269,70 @@ export function EmptyState({ icon: Icon = Inbox, title, text, action, className 
   );
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
+
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  // onClose часто передаётся стрелочной функцией: держим последнюю в ref, чтобы эффект фокуса не перезапускался при каждом рендере
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  /*
+   * Фокус (доступность): при открытии — на окно; Tab и Shift+Tab ходят по кругу внутри окна;
+   * Esc закрывает; после закрытия фокус возвращается на элемент, который открыл окно.
+   */
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    panel?.focus({ preventScroll: true });
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+      if (!items.length) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !panel.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', h);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
+
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex animate-fade items-end justify-center bg-ink/45 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         className={cx(
-          'max-h-[92dvh] w-full animate-sheet overflow-y-auto rounded-t-2xl bg-surface px-5 pt-3 pb-5 shadow-lg sm:animate-rise sm:rounded-2xl sm:p-6',
+          'max-h-[92dvh] w-full animate-sheet overflow-y-auto rounded-t-2xl bg-surface px-5 pt-3 pb-5 shadow-lg outline-none sm:animate-rise sm:rounded-2xl sm:p-6',
           wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
         )}
         onClick={(e) => e.stopPropagation()}
       >
         <span className="mx-auto mb-3 block h-1 w-9 rounded-full bg-line-strong sm:hidden" aria-hidden />
         <div className="mb-5 flex items-start justify-between gap-4">
-          <h3 className="pt-1 font-display text-xl font-semibold tracking-snug text-ink sm:text-2xl">{title}</h3>
+          <h3 id={titleId} className="pt-1 font-display text-xl font-semibold tracking-snug text-ink sm:text-2xl">{title}</h3>
           <button
             type="button"
             aria-label="close"
@@ -329,6 +371,17 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
         );
       })}
     </div>
+  );
+}
+
+/** Оценка звёздами (lucide Star): заполненные — шафран с контуром saffron-ink, пустые — контур. */
+export function Stars({ value, max = 5 }: { value: number; max?: number }) {
+  return (
+    <span role="img" aria-label={`${value}/${max}`} className="inline-flex gap-0.5">
+      {Array.from({ length: max }, (_, i) => (
+        <Star key={i} className={cx('size-4', i < value ? 'fill-saffron text-saffron-ink' : 'text-line-strong')} strokeWidth={1.5} aria-hidden />
+      ))}
+    </span>
   );
 }
 
