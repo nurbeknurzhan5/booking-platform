@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, Spinner, Textarea, statusTone } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, SkeletonCards, Textarea, statusTone } from '@/components/ui';
 import { apiPath } from '@/lib/api-path';
 
 interface Tpl {
@@ -37,7 +37,7 @@ export default function TemplatesAdmin() {
     <div>
       <PageHeader title={t('templates')} actions={<Button onClick={() => setEditing({ key: '', name: '', description: '', config: JSON.stringify(list.data?.[0]?.config ?? {}, null, 2) })}>+ {t('create')}</Button>} />
       <Alert>{error}</Alert>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <SkeletonCards count={4} className="md:grid-cols-2 lg:grid-cols-2" /> : (
         <div className="grid gap-3 md:grid-cols-2">
           {(list.data ?? []).map((x) => (
             <Card key={x.id} title={<span>{x.name} <span className="text-xs text-ink-3">v{x.version}</span></span>} actions={<Badge tone={statusTone(x.status)}>{st(x.status)}</Badge>}>

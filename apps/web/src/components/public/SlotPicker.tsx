@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { SlotsResponse } from '@/lib/types';
-import { addDays, localISODate, timeOnly } from '@/lib/format';
+import { addDays, dayParts, localISODate, timeOnly } from '@/lib/format';
 import { pt } from '@/lib/i18n-public';
 import { errorMessage } from '@/lib/api';
 
@@ -30,7 +30,6 @@ export function SlotPicker({
   const [date, setDate] = useState(today);
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const intl = lang === 'kk' ? 'kk-KZ' : lang === 'en' ? 'en-GB' : 'ru-RU';
 
   useEffect(() => {
     let alive = true;
@@ -49,7 +48,7 @@ export function SlotPicker({
     <div>
       <div className="tpl-fade-r -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pt-1 pb-2" role="listbox" aria-label="date">
         {dates.map((d, i) => {
-          const dt = new Date(`${d}T12:00:00Z`);
+          const p = dayParts(d, lang);
           const active = d === date;
           return (
             <button
@@ -60,9 +59,9 @@ export function SlotPicker({
               data-testid={`date-${d}`}
               className={`tpl-option tpl-date relative flex h-18 w-14 shrink-0 flex-col items-center justify-center gap-0.5 px-1 ${i === 0 ? 'is-today' : ''}`}
             >
-              <span className="tpl-label">{new Intl.DateTimeFormat(intl, { weekday: 'short', timeZone: 'UTC' }).format(dt)}</span>
-              <span className="text-xl leading-none font-semibold tabular-nums">{dt.getUTCDate()}</span>
-              <span className="text-xs leading-none">{new Intl.DateTimeFormat(intl, { month: 'short', timeZone: 'UTC' }).format(dt)}</span>
+              <span className="tpl-label">{p.weekday}</span>
+              <span className="text-xl leading-none font-semibold tabular-nums">{p.day}</span>
+              <span className="text-xs leading-none">{p.month}</span>
             </button>
           );
         })}
@@ -77,7 +76,7 @@ export function SlotPicker({
       )}
       {slots && slots.length === 0 && <p className="tpl-soft tpl-r px-4 py-5 text-center text-sm">{pt(lang, 'noSlots')}</p>}
       {slots && slots.length > 0 && (
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+        <div className="grid animate-appear grid-cols-4 gap-2 sm:grid-cols-5">
           {slots.map((s) => {
             const active = selected === s.startAt;
             return (

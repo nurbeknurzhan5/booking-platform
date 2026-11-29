@@ -6,7 +6,7 @@ import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
 import { Star } from 'lucide-react';
-import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, Spinner, Stars, statusTone } from '@/components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, SkeletonCards, Stars, statusTone } from '@/components/ui';
 import { apiPath } from '@/lib/api-path';
 
 interface Review {
@@ -32,7 +32,7 @@ export default function ReviewsPage() {
     <div>
       <PageHeader title={t('reviews')} />
       <Alert>{error}</Alert>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <SkeletonCards count={3} className="sm:grid-cols-1 lg:grid-cols-1" /> : (
         <div className="space-y-3">
           {(list.data ?? []).length === 0 && <Card><EmptyState icon={Star} title={t('empty')} className="py-8" /></Card>}
           {(list.data ?? []).map((r) => (

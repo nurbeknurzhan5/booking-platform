@@ -279,7 +279,7 @@ export function CabinetClient({ lang }: { lang: string }) {
             <div className="flex flex-wrap items-center gap-3">
               <button className="tpl-btn tpl-r-sm inline-flex min-h-11 items-center px-5 text-sm font-semibold">{t('save')}</button>
               {savedMsg && (
-                <span role="status" className="inline-flex items-center gap-1.5 text-sm text-success">
+                <span role="status" className="inline-flex animate-toast items-center gap-1.5 text-sm text-success">
                   <Check className="size-4" strokeWidth={2} aria-hidden />
                   {t('saved')}
                 </span>

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { useStaff } from '@/components/dashboard/StaffContext';
 import { ArchMonogram, Wordmark } from '@/components/Brand';
@@ -24,8 +25,8 @@ export default function SelectOrgPage() {
         <h1 className="font-display-tight text-3xl text-ink sm:text-4xl">{t('orgsTitle')}</h1>
         <p className="mt-2 text-ink-2">{t('selectOrg')}</p>
         <ul className="mt-8 space-y-3">
-          {me.memberships.map((m) => (
-            <li key={m.organizationId}>
+          {me.memberships.map((m, i) => (
+            <li key={m.organizationId} className="cascade" style={{ '--i': Math.min(i, 3) } as CSSProperties}>
               <Link href={`/dashboard/${m.organizationId}`} className={ROW}>
                 <ArchMonogram name={m.organizationName} />
                 <span className="min-w-0 flex-1">
@@ -37,7 +38,7 @@ export default function SelectOrgPage() {
             </li>
           ))}
           {me.isSuperadmin && (
-            <li>
+            <li className="cascade" style={{ '--i': Math.min(me.memberships.length, 3) } as CSSProperties}>
               <Link href="/admin" className={ROW}>
                 <span className="arch inline-grid size-10 shrink-0 place-items-center bg-evening text-saffron" aria-hidden>
                   <ShieldCheck className="size-5" strokeWidth={1.75} />

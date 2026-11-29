@@ -6,7 +6,7 @@ import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
 import { X } from 'lucide-react';
-import { Alert, Button, Card, Field, Input, Select, Spinner } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, Select, SkeletonRows } from '@/components/ui';
 import { weekdayName } from '@/lib/format';
 import { apiPath, apiQuery } from '@/lib/api-path';
 
@@ -66,7 +66,7 @@ export function ScheduleTab({ branchId }: { branchId: string }) {
             )}
           </Select>
         </Field>
-        {sched.loading ? <Spinner /> : (
+        {sched.loading ? <SkeletonRows rows={7} cols={3} /> : (
           <>
             {sched.data?.inheritsBranch && <Alert tone="blue">{t('inheritsBranch')}</Alert>}
             <Alert>{msg.err}</Alert>
@@ -101,7 +101,16 @@ export function ScheduleTab({ branchId }: { branchId: string }) {
                       <span key={i} className="flex flex-wrap items-center gap-1">
                         <Input type="time" value={iv.start} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { breaks: d.breaks.map((x, k) => (k === i ? { ...x, start: e.target.value } : x)) })} className="mono-time w-36" />–
                         <Input type="time" value={iv.end} disabled={!canEdit} onChange={(e) => setDay(d.weekday, { breaks: d.breaks.map((x, k) => (k === i ? { ...x, end: e.target.value } : x)) })} className="mono-time w-36" />
-                        {canEdit && <button className="text-ink-3 hover:text-danger" onClick={() => setDay(d.weekday, { breaks: d.breaks.filter((_, k) => k !== i) })}>×</button>}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            aria-label={t('delete')}
+                            className="focus-ring inline-flex size-9 items-center justify-center rounded-lg text-ink-3 transition-colors duration-(--dur-1) hover:bg-danger-tint hover:text-danger"
+                            onClick={() => setDay(d.weekday, { breaks: d.breaks.filter((_, k) => k !== i) })}
+                          >
+                            <X className="size-4" strokeWidth={1.75} aria-hidden />
+                          </button>
+                        )}
                       </span>
                     ))}
                     {canEdit && <Button size="sm" variant="ghost" aria-label={t('addBreak')} title={t('addBreak')} onClick={() => setDay(d.weekday, { breaks: [...d.breaks, { start: '13:00', end: '14:00' }] })}>+</Button>}

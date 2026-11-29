@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { localISODate, timeOnly } from '@/lib/format';
+import { kkDayLabel, localISODate, timeOnly } from '@/lib/format';
 
 /**
  * «Сейчас» в часовом поясе филиала для линии на линейке дня и в календаре (бриф §3.6: обновляется раз в минуту,
@@ -22,7 +22,8 @@ export function useNow(tz: string): { date: string; minutes: number; label: stri
 
 /** «ПТ · 27 НОЯБРЯ» для mono-метки (регистр задаёт mono-label). isoDate — YYYY-MM-DD. */
 export function dayLabel(isoDate: string, lang: string): string {
-  const parts = new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : 'ru-RU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long' }).formatToParts(
+  if (lang === 'kk') return kkDayLabel(isoDate);
+  const parts = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long' }).formatToParts(
     new Date(`${isoDate}T12:00:00Z`),
   );
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';

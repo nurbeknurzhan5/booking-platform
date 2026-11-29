@@ -259,7 +259,7 @@ export function BookingSelect({
   );
 
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+    <div className="grid animate-step grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       <div className="min-w-0 space-y-10">
         <h1 className="tpl-heading text-3xl">{t('bookTitle')}</h1>
 
@@ -438,7 +438,7 @@ export function BookingSelect({
               )}
             </div>
           ) : (
-            <div className={cx('space-y-4 transition-opacity duration-(--dur-2)', loading && 'opacity-60')} data-testid="slots">
+            <div className={cx('animate-appear space-y-4 transition-opacity duration-(--dur-2)', loading && 'opacity-60')} data-testid="slots">
               {slotGroups(overview.slots).map((g) => (
                 <div key={g.key}>
                   {g.label && <p className="tpl-label mb-2">{g.label}</p>}

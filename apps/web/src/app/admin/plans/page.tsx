@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, Spinner, Table, Td } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, SkeletonRows, Table, Td } from '@/components/ui';
 import { money } from '@/lib/format';
 import { apiPath } from '@/lib/api-path';
 
@@ -39,7 +39,7 @@ export default function PlansPage() {
       <PageHeader title={t('plans')} subtitle={t('plansHint')} />
       <Alert>{error}</Alert>
       <Card>
-        {plans.loading ? <Spinner /> : (
+        {plans.loading ? <SkeletonRows rows={4} /> : (
           <Table head={[t('templateKey'), t('name'), t('maxBranches'), t('pricePerMonth'), t('status'), '']}>
             {(plans.data ?? []).map((p) =>
               edit?.id === p.id ? (

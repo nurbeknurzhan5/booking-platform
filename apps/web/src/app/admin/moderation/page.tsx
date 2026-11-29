@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Badge, Button, Card, PageHeader, Spinner, Stars, Table, Tabs, Td, statusTone } from '@/components/ui';
+import { Alert, Badge, Button, Card, PageHeader, SkeletonRows, Stars, Table, Tabs, Td, statusTone } from '@/components/ui';
 import { apiPath } from '@/lib/api-path';
 
 interface PageRow {
@@ -46,7 +46,7 @@ export default function Moderation() {
       <Alert>{error}</Alert>
       <Tabs value={tab} onChange={setTab} items={[{ value: 'pages', label: t('pages') }, { value: 'reviews', label: t('reviews') }]} />
       <Card>
-        {tab === 'pages' && (pages.loading ? <Spinner /> : (
+        {tab === 'pages' && (pages.loading ? <SkeletonRows /> : (
           <Table head={[t('organization'), t('branch'), t('status'), t('moderation'), '']}>
             {(pages.data ?? []).map((p) => (
               <tr key={p.id}>
@@ -63,7 +63,7 @@ export default function Moderation() {
             ))}
           </Table>
         ))}
-        {tab === 'reviews' && (reviews.loading ? <Spinner /> : (
+        {tab === 'reviews' && (reviews.loading ? <SkeletonRows /> : (
           <Table head={[t('branch'), t('rating'), t('description'), t('report'), t('status'), '']}>
             {(reviews.data ?? []).map((r) => (
               <tr key={r.id}>

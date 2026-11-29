@@ -320,7 +320,8 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
   const stepLabels: PublicKey[] = ['stepSelect', 'step4', 'step5'];
 
   return (
-    <div className={`${themeClass} min-h-screen`} style={style}>
+    // overflow-x-clip: сдвиг нового шага на 12 px (animate-step) не даёт горизонтальной прокрутки; clip не ломает sticky
+    <div className={`${themeClass} min-h-screen overflow-x-clip`} style={style}>
       <div className={`mx-auto px-4 pt-4 pb-10 ${step === 'select' ? 'max-w-5xl' : 'max-w-xl'}`}>
         <div className="mb-4 flex items-center justify-between">
           <Link href={`/${lang}/b/${data.slug}`} className="tpl-primary inline-flex min-h-11 items-center gap-2 text-sm font-medium">
@@ -384,6 +385,7 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
 
         {step === 'waitlist' && (
           <form
+            className="animate-step"
             onSubmit={(e) => {
               e.preventDefault();
               void joinWaitlist();
@@ -432,6 +434,7 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
 
         {step === 'waitlistOtp' && wl && (
           <form
+            className="animate-step"
             onSubmit={(e) => {
               e.preventDefault();
               void confirmWaitlist();
@@ -474,6 +477,7 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
 
         {step === 'details' && (
           <form
+            className="animate-step"
             onSubmit={(e) => {
               e.preventDefault();
               void submitHold();
@@ -524,7 +528,7 @@ export function BookingFlow({ data, initialServiceId, initialSpecialistId }: { d
         )}
 
         {step === 'otp' && hold && (
-          <section data-testid="link-sent">
+          <section className="animate-step" data-testid="link-sent">
             <h1 className="tpl-heading mb-2 text-3xl">{t('linkSentTitle')}</h1>
             <div className="tpl-card tpl-border mt-4 flex items-start gap-3 border p-4 text-sm">
               <MessageCircle className="tpl-primary mt-0.5 size-6 shrink-0" strokeWidth={1.75} aria-hidden />

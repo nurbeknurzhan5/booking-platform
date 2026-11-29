@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Check, Palette, PenLine } from 'lucide-react';
 import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
@@ -152,14 +152,15 @@ export default function ThemesPage() {
         <SkeletonCards count={4} className="md:grid-cols-2 lg:grid-cols-2" />
       ) : (
         <div className="grid gap-5 md:grid-cols-2" data-testid="theme-store">
-          {list.map((x) => {
+          {list.map((x, i) => {
             const isCurrent = current?.templateId === x.id;
             const applied = isCurrent && schemeOf(x) === current?.colorScheme;
             return (
               <article
                 key={x.id}
+                style={{ '--i': Math.min(i, 3) } as CSSProperties}
                 className={cx(
-                  'flex min-w-0 flex-col rounded-xl border bg-surface p-3 transition-[transform,box-shadow,border-color] duration-(--dur-2) ease-out hover:-translate-y-0.5 hover:shadow-md',
+                  'cascade flex min-w-0 flex-col rounded-xl border bg-surface p-3 transition-[transform,box-shadow,border-color] duration-(--dur-2) ease-out hover:-translate-y-0.5 hover:shadow-md',
                   isCurrent ? 'border-ultra-600 ring-1 ring-ultra-600' : 'border-line hover:border-line-strong',
                 )}
                 data-testid={`theme-${x.key}`}

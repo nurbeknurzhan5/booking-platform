@@ -6,12 +6,42 @@ export function money(v: number): string {
   return `${new Intl.NumberFormat('ru-RU').format(v)} ₸`;
 }
 
+/**
+ * Казахские названия месяцев — статические: Intl с 'kk-KZ' без данных локали (часть сборок Chromium, Node без full-icu)
+ * выдаёт «M12 1, TUE». Для ru/en Intl остаётся как был.
+ */
+const MONTHS_KK = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан'];
+
+/** Части момента в часовом поясе: число, месяц (0–11), день недели (0 = пн), «чч:мм». */
+function zonedParts(iso: string, tz: string): { day: number; month: number; wd: number; time: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  const y = get('year');
+  const m = get('month') - 1;
+  const d = get('day');
+  return { day: d, month: m, wd: (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7, time: timeOnly(iso, tz) };
+}
+
 export function dateTime(iso: string, tz: string, lang: string = 'ru'): string {
+  if (lang === 'kk') {
+    const p = zonedParts(iso, tz);
+    return `${p.day} ${MONTHS_KK[p.month]}, ${p.time}`;
+  }
   return new Intl.DateTimeFormat(intlLocale(lang), { timeZone: tz, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 }
 
 export function dateOnly(iso: string, tz: string, lang: string = 'ru'): string {
+  if (lang === 'kk') {
+    const p = zonedParts(iso, tz);
+    return `${WEEKDAYS_SHORT.kk![p.wd]}, ${p.day} ${MONTHS_KK[p.month]}`;
+  }
   return new Intl.DateTimeFormat(intlLocale(lang), { timeZone: tz, weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(iso));
+}
+
+/** kk: «сб · 29 қараша» для даты YYYY-MM-DD (mono-метка календаря). */
+export function kkDayLabel(isoDate: string): string {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  return `${WEEKDAYS_SHORT.kk![(d.getUTCDay() + 6) % 7]} · ${d.getUTCDate()} ${MONTHS_KK[d.getUTCMonth()]}`;
 }
 
 export function timeOnly(iso: string, tz: string): string {

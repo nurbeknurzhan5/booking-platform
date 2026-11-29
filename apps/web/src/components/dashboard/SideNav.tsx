@@ -22,7 +22,8 @@ export function SideNavLink({ href, icon: Icon, active, onClick, children }: { h
       className={cx(
         ITEM,
         'focus-ring',
-        active ? 'bg-evening-3 font-medium text-white shadow-mark' : 'text-evening-text hover:bg-evening-2 hover:text-white',
+        // nav-mark (globals.css): шафрановая полоска слева вырастает по высоте при смене активного пункта
+        active ? 'nav-mark bg-evening-3 font-medium text-white' : 'text-evening-text hover:bg-evening-2 hover:text-white',
       )}
     >
       {Icon && (

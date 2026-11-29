@@ -193,11 +193,15 @@ const ALERT_TONE: Record<'red' | 'amber' | 'green' | 'blue', { box: string; icon
   blue: { box: 'border-info bg-info-tint', icon: Info, iconCls: 'text-info' },
 };
 
+/**
+ * Сообщение. Зелёное («Сохранено») опускается сверху на 8 px с проявлением — как тост (§3.6), но остаётся на месте:
+ * исчезновение по таймеру поменяло бы поведение. Ошибки и предупреждения появляются сразу, без движения.
+ */
 export function Alert({ children, tone = 'red' }: { children: ReactNode; tone?: 'red' | 'amber' | 'green' | 'blue' }) {
   if (!children) return null;
   const a = ALERT_TONE[tone];
   return (
-    <div role="alert" className={cx('flex items-start gap-2.5 rounded-lg border-l-3 px-3.5 py-2.5 text-sm text-ink', a.box)}>
+    <div role="alert" className={cx('flex items-start gap-2.5 rounded-lg border-l-3 px-3.5 py-2.5 text-sm text-ink', a.box, tone === 'green' && 'animate-toast')}>
       <a.icon className={cx('mt-0.5 size-4 shrink-0', a.iconCls)} strokeWidth={1.75} aria-hidden />
       <div className="min-w-0">{children}</div>
     </div>
@@ -325,7 +329,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'max-h-[92dvh] w-full animate-sheet overflow-y-auto rounded-t-2xl bg-surface px-5 pt-3 pb-5 shadow-lg outline-none sm:animate-rise sm:rounded-2xl sm:p-6',
+          'max-h-[92dvh] w-full animate-sheet overflow-y-auto rounded-t-2xl bg-surface px-5 pt-3 pb-5 shadow-lg outline-none sm:animate-dialog sm:rounded-2xl sm:p-6',
           wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
         )}
         onClick={(e) => e.stopPropagation()}

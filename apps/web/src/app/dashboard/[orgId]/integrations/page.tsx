@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useOrg } from '@/components/dashboard/OrgContext';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n-dashboard';
-import { Alert, Badge, Card, PageHeader, Spinner, Table, Td } from '@/components/ui';
+import { Alert, Badge, Card, PageHeader, SkeletonCards, Table, Td } from '@/components/ui';
 import { apiPath } from '@/lib/api-path';
 
 interface Delivery {
@@ -60,7 +60,7 @@ export default function IntegrationsPage() {
       <PageHeader title={t('integrations')} subtitle={t('integrationsSubtitle')} />
       <Alert>{error}</Alert>
       {loading ? (
-        <Spinner />
+        <SkeletonCards count={2} className="lg:grid-cols-2" />
       ) : !data ? null : (
         <div className="space-y-4">
           {data.testMode && <Alert tone="amber">{t('integrationsTestMode')}</Alert>}

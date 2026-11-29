@@ -118,9 +118,21 @@
   --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   --animate-shimmer: shimmer 1.4s linear infinite;
   --animate-tick: tick 1s linear infinite;
-  --animate-rise: rise 240ms var(--ease-out) both;
-  --animate-sheet: sheet 240ms var(--ease-out) both;
-  --animate-fade: fade 200ms var(--ease-out) both;
+  /*
+   * Входящие анимации — с fill-mode backwards (не both): после окончания у элемента не остаётся «вечной»
+   * анимации transform, которая работает как will-change и делает его контейнером для position: fixed потомков.
+   */
+  --animate-rise: rise 240ms var(--ease-out) backwards;
+  --animate-sheet: sheet 240ms var(--ease-out) backwards;
+  --animate-fade: fade 200ms var(--ease-out) backwards;
+  /* модалка на десктопе: только прозрачность и масштаб .98 → 1 (§3.6) */
+  --animate-dialog: dialog 240ms var(--ease-out) backwards;
+  /* новый шаг записи: въезжает справа на 12 px — «дальше по линейке» */
+  --animate-step: step 240ms var(--ease-out) backwards;
+  /* «Сохранено»: опускается сверху на 8 px */
+  --animate-toast: toast 240ms var(--ease-out) backwards;
+  /* содержимое, пришедшее на место скелетона (слоты): только проявление, без сдвига */
+  --animate-appear: appear 180ms var(--ease-out) backwards;
 
   @keyframes shimmer {
     from {
@@ -150,6 +162,24 @@
   @keyframes fade {
     from {
       opacity: 0;
+    }
+  }
+  @keyframes dialog {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+  @keyframes step {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+  @keyframes toast {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
     }
   }
 }
@@ -434,6 +464,116 @@
 }
 
 /*
+ * — Движение платформы (§3.6, этап D) —
+ * Только transform и opacity; входящие анимации с fill-mode backwards. Декоративные «рассказы» (hero, окна входа,
+ * появление секций) объявлены внутри prefers-reduced-motion: no-preference — при reduce их просто нет,
+ * виден финальный кадр.
+ */
+
+/* Активный пункт «вечернего» сайдбара: шафрановая полоска слева вырастает по высоте от центра (180 / out) */
+.nav-mark::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 3px;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--color-saffron);
+  pointer-events: none;
+  animation: nav-mark var(--dur-2) var(--ease-out) backwards;
+}
+@keyframes nav-mark {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/*
+ * Появление списка карточек (магазин тем, выбор организации): короткий каскад снизу на 6 px.
+ * --i ограничивается 0–3 на месте использования: весь каскад ≤ 240 мс (e2e кликают карточки сразу).
+ */
+.cascade {
+  animation: cascade var(--dur-2) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 20ms);
+}
+@keyframes cascade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /*
+   * Hero лендинга, линейка дня: занятые блоки ложатся на шкалу слева направо по очереди (stagger 60 мс),
+   * затем два свободных окошка «зажигаются» снизу вверх. Один раз, весь рассказ ≤ 900 мс.
+   */
+  .hero-busy {
+    transform-origin: left;
+    animation: hero-busy var(--dur-3) var(--ease-out) backwards;
+    animation-delay: calc(120ms + var(--i, 0) * 60ms);
+  }
+  .hero-window {
+    transform-origin: bottom;
+    animation: hero-window var(--dur-4) var(--ease-out) backwards;
+    animation-delay: calc(480ms + var(--i, 0) * 60ms);
+  }
+  .hero-window-label {
+    animation: appear var(--dur-3) var(--ease-out) backwards;
+    animation-delay: calc(600ms + var(--i, 0) * 60ms);
+  }
+  /* Вход: на «вечернем» фасаде по очереди загораются семь окон (≤ 840 мс, один раз) */
+  .win-lit {
+    transform-origin: bottom;
+    animation: hero-window var(--dur-4) var(--ease-out) backwards;
+    animation-delay: calc(120ms + var(--i, 0) * 60ms);
+  }
+
+  /*
+   * Появление блоков лендинга при прокрутке (360 / out). Контент видим по умолчанию: класс is-revealed ставит
+   * RevealOnScroll (IntersectionObserver) незадолго до входа блока в экран. Без JS, для краулеров, печати и
+   * полностраничных снимков ничего не скрыто (scroll-driven view() здесь не годится: блоки ниже экрана на таких
+   * снимках остаются в начальном кадре — пустыми).
+   * reveal — подъём на 12 px (витрина тем, «вечерняя» панель); reveal-x — событие «ложится» на линейку дня слева.
+   */
+  .reveal.is-revealed {
+    animation: reveal var(--dur-4) var(--ease-out) backwards;
+  }
+  .reveal-x.is-revealed {
+    animation: reveal-x var(--dur-4) var(--ease-out) backwards;
+  }
+}
+@keyframes hero-busy {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+@keyframes hero-window {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes reveal-x {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
  * Публичные страницы (каркас тем, §4.2): цвета задаются только схемой шаблона (CSS-переменные из themeRoot).
  * Здесь только производные — цвета владельца не подменяются. Имена классов tpl-* прежние.
  */
@@ -653,6 +793,20 @@
   color: var(--tpl-on-primary);
   border-color: var(--tpl-primary);
 }
+/*
+ * «Окно зажглось» (§3.6): в момент выбора элемент чуть «вдыхает» — масштаб 0.96 → 1 с лёгким перелётом (ease-pop),
+ * одновременно с заливкой снизу (background-size выше). Анимация запускается, когда селектор начинает совпадать.
+ * Перелёт ~1% не выходит за отступы лент и сеток. При reduced-motion — мгновенная смена цвета (блок в конце файла).
+ */
+.tpl .tpl-option:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], :has(input:checked)),
+.tpl .tpl-slot[aria-pressed='true'] {
+  animation: tpl-lit var(--dur-2) var(--ease-pop) backwards;
+}
+@keyframes tpl-lit {
+  from {
+    transform: scale(0.96);
+  }
+}
 
 /* Карточки: четыре стиля, имена классов прежние */
 .tpl .tpl-card {
@@ -767,8 +921,11 @@
   animation: var(--animate-shimmer);
   border-radius: calc(var(--tpl-radius) * 0.6);
 }
-/* превью в iframe: без анимаций */
-.tpl.tpl-static * {
+/* превью в iframe (магазин тем, редактор страницы): без анимаций и переходов — ничего не прыгает, в т.ч. псевдоэлементы */
+.tpl.tpl-static,
+.tpl.tpl-static *,
+.tpl.tpl-static *::before,
+.tpl.tpl-static *::after {
   animation: none !important;
   transition: none !important;
 }
@@ -879,9 +1036,17 @@
       radial-gradient(circle var(--notch) at 100% var(--cut), #0000 98%, #000) right / 51% 100% no-repeat;
   }
 }
-/* Дата: выбранная — заливка primary; сегодня — подчёркивание цветом акцента */
+/* Дата: выбранная — окно заливается цветом primary снизу вверх (как слот); сегодня — подчёркивание цветом акцента */
+.tpl .tpl-date {
+  background-image: linear-gradient(var(--tpl-primary), var(--tpl-primary));
+  transition:
+    background-size var(--dur-2) var(--ease-out),
+    border-color var(--dur-1),
+    color var(--dur-2),
+    transform var(--dur-2) var(--ease-pop);
+}
 .tpl .tpl-date[aria-selected='true'] {
-  background: var(--tpl-primary);
+  background-size: 100% 100%;
   border-color: var(--tpl-primary);
   color: var(--tpl-on-primary);
   box-shadow: none;
@@ -902,7 +1067,7 @@
 .tpl .tpl-progress-fill {
   background: var(--tpl-primary);
   transform-origin: left;
-  animation: tpl-fill var(--dur-3) var(--ease-out) both;
+  animation: tpl-fill var(--dur-3) var(--ease-out) backwards;
 }
 @keyframes tpl-fill {
   from {
@@ -1073,14 +1238,19 @@
   fill: var(--tpl-text);
 }
 
-/* Уважение к настройке «уменьшить движение»: все переходы и анимации практически мгновенные. */
+/*
+ * Уважение к настройке «уменьшить движение»: функциональные переходы и анимации практически мгновенные (без задержек),
+ * бесконечные (скелетон) выключены, декоративные (hero, окна входа, появление секций) не объявлены вовсе — выше.
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
   .skeleton {

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { BrandMark, Wordmark } from '@/components/Brand';
 import { ARROW_NUDGE, BrowserFrame, linkButton } from '@/components/Marketing';
+import { RevealOnScroll } from '@/components/RevealOnScroll';
 
 /*
  * Лендинг «Окошко» (бриф §7.1). Функции рассказаны как «один день» на линейке времени, шаги — деления шкалы.
@@ -50,14 +51,17 @@ function DayRulerCard({ className }: { className?: string }) {
   return (
     <div aria-hidden className={`rounded-xl border border-line bg-surface p-4 shadow-md ${className ?? ''}`}>
       <p className="mono-label text-ink-3">Суббота · Барбершоп · Пример</p>
+      {/* Движение (globals.css hero-*): занятые блоки ложатся на шкалу по очереди, затем окошки зажигаются; один раз ≤ 900 мс */}
       <div className="relative mt-7 h-7">
-        {BUSY.map(([a, b]) => (
-          <span key={a} className="absolute inset-y-0 rounded-xs bg-ink" style={{ left: pct(a), width: pct(b - a) }} />
+        {BUSY.map(([a, b], i) => (
+          <span key={a} className="hero-busy absolute inset-y-0 rounded-xs bg-ink" style={{ left: pct(a), width: pct(b - a), '--i': i } as CSSProperties} />
         ))}
-        {FREE.map(([a, b, label]) => (
+        {FREE.map(([a, b, label], i) => (
           <span key={a} className="absolute inset-y-0" style={{ left: pct(a), width: pct(b - a) }}>
-            <span className="absolute inset-0 rounded-xs bg-saffron" />
-            <span className="mono-time absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs text-ink">{label}</span>
+            {/* тёмное окно под светом: видно, пока окошко ещё не зажглось */}
+            <span className="absolute inset-0 rounded-xs border border-line-strong bg-paper-2" />
+            <span className="hero-window absolute inset-0 rounded-xs bg-saffron" style={{ '--i': i } as CSSProperties} />
+            <span className="hero-window-label mono-time absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs text-ink" style={{ '--i': i } as CSSProperties}>{label}</span>
           </span>
         ))}
       </div>
@@ -81,6 +85,7 @@ function DayRulerCard({ className }: { className?: string }) {
 export default function Home() {
   return (
     <main className="min-h-screen overflow-x-clip bg-paper text-ink">
+      <RevealOnScroll />
       {/* 1. Шапка: липкая, сплошной фон, граница появляется при прокрутке */}
       <header className="scroll-edge sticky top-0 z-30 bg-paper/96">
         <div className="mx-auto flex max-w-site items-center justify-between gap-3 px-5 py-3 sm:px-8">
@@ -149,10 +154,11 @@ export default function Home() {
             </div>
           </div>
           <div className="lg:col-span-8">
+            {/* reveal-x / reveal (globals.css): события дня ложатся на линейку при прокрутке; без JS — сразу видны */}
             <p className="mono-label mb-6 text-ink-3">Пример дня</p>
             <ol className="relative">
               {DAY.map(([time, situation, Icon, feature, text], i) => (
-                <li key={feature} className="grid grid-cols-[4.5rem_1fr] gap-x-4 sm:grid-cols-[5.5rem_1fr] sm:gap-x-6">
+                <li key={feature} className="reveal-x grid grid-cols-[4.5rem_1fr] gap-x-4 sm:grid-cols-[5.5rem_1fr] sm:gap-x-6">
                   <span className="mono-time pt-0.5 text-right text-sm whitespace-nowrap text-ink-2 sm:text-base">{time}</span>
                   <div className={`relative border-l border-line-strong pl-6 sm:pl-8 ${i === DAY.length - 1 ? 'pb-0' : 'pb-10 sm:pb-12'}`}>
                     <span aria-hidden className="absolute top-2 -left-[5px] size-2.5 rounded-full border-2 border-paper bg-ink" />
@@ -182,7 +188,7 @@ export default function Home() {
           </div>
           <div className="mt-12 grid gap-10 md:mt-16 md:grid-cols-3 md:gap-6 lg:gap-8">
             {SHOWCASE.map(([src, name, text, colors], i) => (
-              <figure key={src} className={i === 1 ? 'md:-translate-y-8' : undefined}>
+              <figure key={src} className={i === 1 ? 'reveal md:-translate-y-8' : 'reveal'}>
                 <BrowserFrame className="shadow-md">
                   <img src={src} alt={`Тема «${name}»`} width={1280} height={800} className="block h-auto w-full" />
                 </BrowserFrame>
@@ -234,7 +240,7 @@ export default function Home() {
 
       {/* 6. Для клиентов: «вечерняя» панель и талон-пример */}
       <section className="mx-auto max-w-site px-5 pt-6 pb-20 sm:px-8 sm:pb-28">
-        <div className="evening-focus grid items-center gap-10 rounded-3xl bg-evening p-8 text-evening-text sm:p-12 md:grid-cols-[1fr_auto] lg:gap-16 lg:p-16">
+        <div className="reveal evening-focus grid items-center gap-10 rounded-3xl bg-evening p-8 text-evening-text sm:p-12 md:grid-cols-[1fr_auto] lg:gap-16 lg:p-16">
           <div>
             <h2 className="font-display-tight text-3xl sm:text-4xl">Записывались по ссылке заведения?</h2>
             <p className="mt-4 max-w-xl text-lg text-evening-muted">Все ваши записи — в одном месте. Вход по номеру телефона, без пароля.</p>

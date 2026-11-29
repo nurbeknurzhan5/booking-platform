@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type CSSProperties } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
-import { Alert, Button, cx, Field, Input } from '@/components/ui';
+import { Alert, Button, Field, Input } from '@/components/ui';
 import { Wordmark } from '@/components/Brand';
 import { DashI18nProvider, useT } from '@/lib/i18n-dashboard';
 import { apiPath } from '@/lib/api-path';
@@ -142,15 +142,17 @@ function LoginForm() {
         </Link>
       </div>
 
-      {/* «Вечерние окна»: фасад 6×5, семь окон горят — свободное время (декор) */}
+      {/*
+        «Вечерние окна»: фасад 6×5, семь окон горят — свободное время (декор).
+        Движение (globals.css win-lit): при открытии окна загораются по очереди снизу вверх, один раз; при reduced-motion горят сразу.
+      */}
       <aside className="relative hidden overflow-hidden bg-evening text-evening-text lg:flex lg:flex-col lg:items-center lg:justify-center">
         <div aria-hidden className="dot-grid-evening absolute inset-0" />
         <div aria-hidden className="relative grid grid-cols-6 gap-x-5 gap-y-6">
           {Array.from({ length: 30 }, (_, i) => (
-            <span
-              key={i}
-              className={cx('block h-9 w-7 rounded-t-full rounded-b-xs border', LIT.has(i) ? 'border-saffron bg-saffron' : 'border-evening-line bg-evening-2')}
-            />
+            <span key={i} className="relative block h-9 w-7 rounded-t-full rounded-b-xs border border-evening-line bg-evening-2">
+              {LIT.has(i) && <span className="win-lit absolute -inset-px rounded-[inherit] bg-saffron" style={{ '--i': LIT_ORDER.indexOf(i) } as CSSProperties} />}
+            </span>
           ))}
         </div>
         <p className="mono-label absolute bottom-10 left-14 flex items-center gap-2.5 text-evening-muted">
@@ -164,6 +166,8 @@ function LoginForm() {
 
 /** Горящие окна фасада (номер ячейки 0–29, слева направо, сверху вниз) — фиксированный узор. */
 const LIT = new Set([2, 6, 10, 15, 19, 23, 26]);
+/** Порядок, в котором окна загораются: вразброс, как в настоящем доме вечером, а не строка за строкой. */
+const LIT_ORDER = [15, 2, 23, 10, 26, 6, 19];
 
 export default function LoginPage() {
   return (

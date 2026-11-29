@@ -50,7 +50,7 @@ const toMin = (t: string) => {
 /** Список записей, которые окажутся вне смены. */
 function ConflictList({ items, tz }: { items: Conflict[]; tz: string }) {
   return (
-    <ul className="divide-y divide-amber-200 text-sm" data-testid="shift-conflicts">
+    <ul className="divide-y divide-warning-line text-sm" data-testid="shift-conflicts">
       {items.map((c) => (
         <li key={c.appointmentId} className="py-1.5">
           <b>{dateTime(c.startAt, tz)}</b> · {c.clientName} {formatPhone(c.clientPhone)} · {c.services.join(', ')}
